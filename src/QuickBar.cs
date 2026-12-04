@@ -73,6 +73,7 @@ internal sealed class BarLogic
         public int LastLevel = -1;
         public float FlashUntil;
         public Image? ProgressImg;
+        public float ProgSize = -1f, ProgFill = -1f; public int ProgActive = -1;
         public Spr[] Last = null!;          // últimos valores aplicados (só mexe no que mudou)
         public GameObject? Holder, ProgressGo;
         public float NextDraw, LastDim = -1f, LastInner = -1f;
@@ -794,11 +795,13 @@ internal sealed class BarLogic
             if (g.ProgressImg.enabled != show) g.ProgressImg.enabled = show;
             if (show)
             {
+                // Só toca no anel quando algo muda: cada chamada ao Unity custa, e isso rodava 6× por quadro.
                 float inner0 = Plugin.S.ButtonSize.Value - 4f;
-                var prt = g.ProgressImg.rectTransform;
-                prt.sizeDelta = new Vector2(inner0 * 1.12f, inner0 * 1.12f);
-                g.ProgressImg.fillAmount = _usage.Progress(idx);
-                g.ProgressImg.color = new Color(1f, 0.86f, 0.5f, st == Status.Active ? 0.85f : 0.45f);
+                if (inner0 != g.ProgSize) { g.ProgSize = inner0; g.ProgressImg.rectTransform.sizeDelta = new Vector2(inner0 * 1.12f, inner0 * 1.12f); }
+                float fill = _usage.Progress(idx);
+                if (MathF.Abs(fill - g.ProgFill) > 0.002f) { g.ProgFill = fill; g.ProgressImg.fillAmount = fill; }
+                int act = st == Status.Active ? 1 : 0;
+                if (act != g.ProgActive) { g.ProgActive = act; g.ProgressImg.color = new Color(1f, 0.86f, 0.5f, act == 1 ? 0.85f : 0.45f); }
             }
         }
         float target = st == Status.Active ? 1f : 0f;

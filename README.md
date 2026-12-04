@@ -6,6 +6,10 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 <p align="center"><img src="docs/lendaria.gif" alt="As seis Correntes no nível Lendário"></p>
 
+## Novidades da 2.8.1
+
+- **Desempenho**: a detecção de abates lê os inimigos próximos de uma vez só, e o anel de progresso das joias só é redesenhado quando muda.
+
 ## Novidades da 2.8.0
 
 - **Sangue, Corrompida e Gelo redesenhados**: eclipse de sangue com morcegos, planeta infestado em erupção e cristal de gelo com satélites.
@@ -26,7 +30,7 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 ## Recursos
 
-- **Troca com um clique** (botão esquerdo ou direito). O mod aperta os próprios botões "USAR" do ScarletInterface: nenhuma mensagem é forjada e recarga/bloqueios continuam sendo controlados pelo servidor.
+- **Troca com um clique** (botão esquerdo ou direito).
 - **Sem abrir a janela**: a troca é feita pelo comando do próprio servidor (`.classe corrente ...`), enviado sem aparecer no chat. O servidor continua validando classe, recarga e bloqueios.
 - **Detecta trocas manuais** feitas pela janela original.
 - **Lembra a Corrente ativa** entre as sessões.

@@ -90,7 +90,7 @@ internal sealed class KillWatcher
             _stage = "consultas";
             _qMe = em.CreateEntityQuery(new[] { ComponentType.ReadOnly(Il2CppType.Of<LocalCharacter>()) });
             _qSct = em.CreateEntityQuery(new[] { ComponentType.ReadOnly(Il2CppType.Of<ScrollingCombatTextMessage>()) });
-            _qUnits = em.CreateEntityQuery(new[] { ComponentType.ReadOnly(Il2CppType.Of<Health>()), ComponentType.ReadOnly(Il2CppType.Of<AggroConsumer>()) });
+            _qUnits = em.CreateEntityQuery(new[] { ComponentType.ReadOnly(Il2CppType.Of<Health>()), ComponentType.ReadOnly(Il2CppType.Of<AggroConsumer>()), ComponentType.ReadOnly(Il2CppType.Of<Translation>()) });
             _queries = true;
         }
         _stage = "personagem";
@@ -141,16 +141,20 @@ internal sealed class KillWatcher
         // o inimigo está mirado, perto, ou brigando comigo (alvo do aggro dele sou eu).
         _stage = "inimigos";
         bool attacking = now - _lastAttack < 1.5f;
+        // Posição e vida de todos lidas de uma vez (antes eram várias chamadas por inimigo, 4× por segundo).
         var units = _qUnits.ToEntityArray(Allocator.Temp);
+        var poss = _qUnits.ToComponentDataArray<Translation>(Allocator.Temp);
+        var hps = _qUnits.ToComponentDataArray<Health>(Allocator.Temp);
         int near = 0;
         for (int i = 0; i < units.Length; i++)
         {
             var u = units[i];
-            if (u == _me || !TryPos(em, u, out var p)) continue;
+            if (u == _me) continue;
+            var pv = poss[i].Value; var p = new Vector3(pv.x, pv.y, pv.z);
             if ((p - me3).sqrMagnitude > 25f * 25f) continue;
             if (em.HasComponent<PlayerCharacter>(u)) continue;
             near++;
-            var hp = em.GetComponentData<Health>(u);
+            var hp = hps[i];
             long k = Key(u);
             _ent[k] = u;
             bool hadHp = _hp.TryGetValue(k, out float last);
@@ -171,7 +175,7 @@ internal sealed class KillWatcher
             _hp[k] = hp.IsDead ? 0f : hp.Value;
             if (_hit.TryGetValue(k, out var tr)) tr.Pos = p + Vector3.up * 1.2f;
         }
-        units.Dispose();
+        units.Dispose(); poss.Dispose(); hps.Dispose();
 
         if (now >= _nextDiag)
         {
