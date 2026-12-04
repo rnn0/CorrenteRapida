@@ -6,19 +6,30 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 <p align="center"><img src="docs/lendaria.gif" alt="As seis Correntes no nível Lendário"></p>
 
+## Novidades da 2.8.0
+
+- **Sangue, Corrompida e Gelo redesenhados**: eclipse de sangue com morcegos, planeta infestado em erupção e cristal de gelo com satélites.
+- **Engrenagem ao lado da barra**: troca o tamanho das joias, a disposição (fila ou grade 3×2) e a animação de abate do Sangue (eclipse total, chuva em gotas ou em filetes) e da Corrompida (micélio ou impacto).
+- **Cache**: as artes mais pesadas são geradas uma vez, em segundo plano, e ficam salvas em `BepInEx/cache/CorrenteRapida`. A primeira abertura depois de atualizar demora um pouco mais para mostrar a barra.
+- **Correções**: o Caos voltou a ser animado e perdeu o quadrado em volta, as joias ficaram do mesmo tamanho, a grade não cobre mais o HUD e trocar o tamanho não deixa mais uma cópia parada atrás da joia.
+- **Desempenho**: menos trabalho por quadro e quase nada rodando quando você está com outra classe.
+
+## Novidades da 2.7.0
+
+- **Troca sem abrir a janela**: a barra usa o comando do próprio servidor (`.classe corrente ...`), enviado sem aparecer no chat. O servidor continua validando classe, recarga e bloqueios.
+
 ## Novidades da 2.6.0
 
 - **Joias em 3D**: as seis Correntes foram refeitas do zero, com joias lapidadas, encaixes esculpidos na pedra e um efeito Lendário permanente em cada uma.
 - **Animação de abate**: o sangue ou a energia do inimigo que você abateu vai até a joia ativa, com uma animação diferente em cada elemento.
 - **V Blood**: o abate de um V Blood absorve três vezes mais e termina numa explosão na joia.
-- **Menu da engrenagem**: troca a cor do sol da Luminosa sem sair do jogo.
 
 ## Recursos
 
 - **Troca com um clique** (botão esquerdo ou direito). O mod aperta os próprios botões "USAR" do ScarletInterface: nenhuma mensagem é forjada e recarga/bloqueios continuam sendo controlados pelo servidor.
-- **Sem abrir a janela**: o mod guarda os botões e as ações da janela original e reaproveita depois, mesmo com ela fechada.
+- **Sem abrir a janela**: a troca é feita pelo comando do próprio servidor (`.classe corrente ...`), enviado sem aparecer no chat. O servidor continua validando classe, recarga e bloqueios.
 - **Detecta trocas manuais** feitas pela janela original.
-- **Pré-carregamento invisível**: ao entrar no servidor, o mod abre e fecha a janela sem que ela apareça, para já conhecer os botões.
+- **Lembra a Corrente ativa** entre as sessões.
 - **Prévia do Lendário**: segure **Alt** com o mouse sobre uma bola para vê-la no nível máximo, com uma legenda do tempo de uso.
 - **Joias em 3D**: cada Corrente tem uma joia lapidada e renderizada em 3D, animada com ritmo próprio, assentada num encaixe esculpido na pedra. Quando ativa, a joia se solta do encaixe, solta um estouro do elemento e surge a aura.
 - **Animação de abate**: quando você abate um inimigo que acertou, o sangue ou a energia dele voa até a joia ativa e é absorvido, de um jeito diferente em cada elemento. Abates de **V Blood** absorvem três vezes mais e terminam numa explosão na joia.
@@ -27,24 +38,20 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 | Corrente | Joia | Ritmo e aura | Lendária | Abate |
 |---|---|---|---|---|
-| Glacial | morcego de cristal num geodo de gelo escuro | energia presa tentando escapar da pedra, abrindo rachaduras brilhantes; coroa de estalactites | enxame de morcegos de gelo | a alma do alvo congela em cristais e um morceguinho de gelo a traz até a joia |
-| Caos | estrela de plasma roxo, presa por correntes de magia | escapa e é puxada de volta; faíscas e fendas no espaço | buraco negro com disco de acreção sempre ativo | runas vampíricas em espiral, que orbitam e se acendem na joia |
-| Tempestade | raio de citrino dentro de um globo de vidro | carga e descarga: relâmpagos caem na joia | asas de morcego de metal que funcionam como para-raios | o raio é arrancado do alvo; na Lendária ele cai nas asas e corre até a joia |
-| Corrompida | olho de gosma viva que escorre e se mexe | pálpebra de gosma, filetes pingando, miasma | tentáculos e olhos na escuridão | tentáculos alcançam o alvo, agarram a gosma e a puxam |
-| Luminosa | sol de diamante sobre uma pedra-da-lua opalina | halo, feixes prismáticos, mandala | coroa, mandala de diamantes e esferas de luz | runas sagradas e vampíricas, e a joia se incendeia em chama sagrada branca/arco-íris |
-| Sanguínea | gota de rubi lapidada, acorrentada sobre uma poça de sangue | batimento de coração, veias pulsando | gola de vampiro, chifres, morcegos e olhos na escuridão | fitas de sangue extraídas do alvo, que serpenteiam até a joia |
+| Glacial | cristal octaédrico de gelo girando, com um cristal menor dentro, fraturas acesas, geada e arestas de prisma | gaiola de luz girando ao contrário, anel de poeira de gelo e três satélites em órbita | quatro satélites | estilhaçar: o cristal se parte em oito pedaços que se afastam girando, voltam e se encaixam num pulso |
+| Caos | singularidade: buraco negro com disco de energia roxa girando e fiapos em espiral | o disco gira e ferve; faíscas e fendas no espaço | buraco negro com disco de acreção sempre ativo | espaguetificação: a essência vira uma fita roxa que espirala e some no buraco; uma onda de lente se fecha nele |
+| Tempestade | globo de plasma com tentáculos de energia e um pulsar no centro (núcleo, disco e dois jatos) | anel elétrico, raios escapando, descargas | estrelas binárias orbitando, soltando raios no anel | um feixe de energia despenca acelerando no pulsar; clarão e ondas de choque |
+| Corrompida | planeta infestado: crosta escura tomada por micélio verde, com regiões roxas em erupção (placas erguidas vazando líquido lilás) | névoa de esporos, esporos verdes subindo e respingos lilás | mais esporos e erupções | micélio: filamentos verdes agarram a essência e a puxam para o planeta, que pisca verde (ou impacto: um meteoro lilás ergue placas e espalha uma onda verde) |
+| Luminosa | buraco branco: centro ofuscante expelindo luz, disco em espiral para fora, erupções e faíscas | halo, raios de luz, brilhos | coroa, mandala de diamantes e esferas de luz | o alvo implode num ponto que cai como estrela cadente no buraco branco, que devolve um clarão em anéis |
+| Sanguínea | eclipse de sangue: lua escura com coroa vermelha em raios e anel de diamante; encaixada, vira lua cheia vermelha | halo vermelho pulsando com o coração e cinco morcegos voando em volta | estrelas em volta | eclipse total: a gota some atrás da lua e a coroa explode (ou chuva de sangue: gotas grandes ou filetes caindo na coroa) |
 
 <p align="center"><img src="docs/abates.gif" alt="Animações de abate das seis Correntes"></p>
 
 ### Animação de abate
 
+No Sangue e na Corrompida dá para escolher a animação pela engrenagem ao lado da barra (ou por `AbateSangue` e `AbateCorrompida` no config).
+
 Conta como seu o inimigo que você acertou e que morre até 12 s depois (40 s para V Blood), mesmo que o último golpe seja de um pet ou de outro jogador. Precisa haver uma Corrente ativa: a energia vai para a joia dela. Para desligar, use `AnimacaoAbate = false`.
-
-A Luminosa tem várias animações de abate para escolher em `AbateLuz`: `Runas` (padrão), `Feixe`, `Fios`, `Cometas`, `Penas`, `Aureola`, `Morcegos` e `Constelacao`.
-
-### Menu da engrenagem
-
-A engrenagem ao lado da barra abre um menu para trocar a **cor do sol da Luminosa** (Diamante, Topázio dourado, Citrino, Champanhe ou Safira clara). As joias são geradas de novo em segundo plano, sem travar o jogo.
 
 ## Evolução por tempo de uso
 
@@ -88,8 +95,6 @@ Arquivo `BepInEx/config/sangria.correnterapida.cfg` (criado na primeira execuç�
 | Opção | Padrão | O que faz |
 |---|---|---|
 | `Modo` (Atualizacao) | `Automatico` | `Automatico`, `Avisar` ou `Desligado` |
-| `TrocaDireta` | `true` | troca sem abrir a janela |
-| `PreCarregarJanela` | `true` | aprende os botões de forma invisível ao entrar no servidor |
 | `IntervaloMinimo` | `1.2` | segundos mínimos entre duas trocas |
 | `BotaoDireito` | `true` | permite trocar com o botão direito |
 | `DeslocamentoX` / `DeslocamentoY` | `8` / `42` | posição da barra em relação ao botão original |
@@ -100,8 +105,9 @@ Arquivo `BepInEx/config/sangria.correnterapida.cfg` (criado na primeira execuç�
 | `HorasNiveis` | `1,2,3,4,5,20,50` | horas para cada um dos 7 níveis |
 | `MostrarProgresso` | `true` | anel de progresso em volta das bolas |
 | `AnimacaoAbate` | `true` | animação de abate (sangue/energia do alvo indo para a joia) |
-| `AbateLuz` | `Runas` | animação de abate da Luminosa |
-| `CorLuz` | `Diamante` | cor do sol da Luminosa (também pelo menu da engrenagem) |
+| `Disposicao` | `Linha` | `Linha` (as seis numa fila) ou `Grade` (três em cima, três embaixo); também pela engrenagem |
+| `AbateSangue` | `EclipseTotal` | `EclipseTotal`, `ChuvaGotas` ou `ChuvaFluxo` |
+| `AbateCorrompida` | `Micelio` | `Micelio` ou `Impacto` |
 
 ## Compilando
 

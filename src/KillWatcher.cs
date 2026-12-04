@@ -102,6 +102,7 @@ internal sealed class KillWatcher
             _me = arr.Length > 0 ? arr[0] : Entity.Null;
             arr.Dispose();
             if (_me == Entity.Null) return;
+            Plugin.L.LogInfo($"[CorrenteRapida] Abates: personagem encontrado ({_me.Index}).");
         }
 
         // Números de dano: lidos todo quadro (as mensagens duram pouco).
@@ -132,7 +133,7 @@ internal sealed class KillWatcher
         }
 
         if (now < _nextPoll) return;
-        _nextPoll = now + 0.15f;
+        _nextPoll = now + 0.25f;
         _stage = "posicao";
         if (!TryPos(em, _me, out var me3)) return;
 
@@ -172,9 +173,9 @@ internal sealed class KillWatcher
         }
         units.Dispose();
 
-        if (now >= _nextDiag && _diagCount < 3)
+        if (now >= _nextDiag)
         {
-            _nextDiag = now + 20f; _diagCount++;
+            _nextDiag = now + (_diagCount++ < 3 ? 20f : 120f);   // depois do início, um sinal de vida a cada 2 min
             Plugin.L.LogInfo($"[CorrenteRapida] Abates: monitorando ({near} inimigos por perto, {_hit.Count} acertados).");
         }
 
@@ -197,12 +198,14 @@ internal sealed class KillWatcher
                 if (!_loggedKill) { _loggedKill = true; Plugin.L.LogInfo("[CorrenteRapida] Abates: primeiro abate detectado."); }
                 if (tr.VBlood) Plugin.L.LogInfo("[CorrenteRapida] Abates: V Blood abatido!");
                 (drop ??= new()).Add(kv.Key);
+                _done[kv.Key] = now + 60f;
             }
             else if (now - tr.HitAt > (tr.VBlood ? 40f : 12f)) (drop ??= new()).Add(kv.Key);
         }
         if (drop != null) foreach (var k in drop) _hit.Remove(k);
         if (_hp.Count > 400)
         {
+            _done.Clear();
             _hp.Clear();
             var keep = new Dictionary<long, Entity>();
             foreach (var k in _hit.Keys) if (_ent.TryGetValue(k, out var en)) keep[k] = en;
@@ -224,9 +227,22 @@ internal sealed class KillWatcher
         return false;
     }
 
+    readonly Dictionary<long, float> _done = new();   // abatidos recentemente: não contam de novo
+
+    /// <summary>Seu time ou alguém que te segue (pets/bosses domados): nunca é abate seu.</summary>
+    bool IsAlly(EntityManager em, Entity e)
+    {
+        if (em.HasComponent<Team>(e) && em.HasComponent<Team>(_me)
+            && em.GetComponentData<Team>(e).Value == em.GetComponentData<Team>(_me).Value) return true;
+        return em.HasComponent<Follower>(e) && em.GetComponentData<Follower>(e).Followed._Value == _me;
+    }
+
     void MarkHit(Entity e, Vector3 pos, float now)
     {
         long k = Key(e);
+        if (_done.TryGetValue(k, out float until) && now < until) return;
+        var em0 = _world!.EntityManager;
+        if (!em0.Exists(e) || IsAlly(em0, e)) return;
         _ent[k] = e;
         if (!_hit.TryGetValue(k, out var tr))
         {

@@ -15,7 +15,7 @@ internal struct Spr
 }
 
 /// <summary>Texturas (RGBA float, linhas de baixo para cima) e animação de um elemento.</summary>
-internal sealed class GemStyle
+internal sealed partial class GemStyle
 {
     public readonly List<float[]> Tex = new();
     public readonly List<int> Size = new();
@@ -35,8 +35,7 @@ internal sealed class GemStyle
     public int M1 = -1, M2 = -1, M3 = -1, M4 = -1, M5 = -1, M6 = -1, M7 = -1;   // motivos do nível Lendário
     internal static int LuzMode = 6;   // 1 prisma, 2 mandala, 3 esferas, 4 coroa solar, 5 rosácea, 6 fusão (coroa + mandala + esferas)
     internal static int MegaraMode = 2;
-    internal static int LuzKillMode = 0;   // abate da Luz: 0 fios trançados, 1 feixe, 2 cometas, 3 penas de luz, 4 runas sagradas
-    internal static int StormLegend = 5;   // Tempestade Lendária 3D: 0 bobinas, 1 pilares rúnicos, 2 nuvem, 3 cristais, 4 asas de raio, 5 cristais + asas para-raios
+    internal static int StormLegend = 6;   // Tempestade Lendária 3D: 6 estrelas binárias (as outras opções eram do raio de citrino e não são mais geradas)
     internal static int GeloMode = 6;   // 5 runa vampírica, 6 vampiro dormindo no bloco de gelo   // 0 estrela congela/quebra, 1 coração congelado, 3 tempestade de inverno, 4 prisão de gelo   // 1 ouroboros, 2 tendrils de simbionte
     public int Cracks, EnergyA, EnergyB; // rachaduras e energia no buraco da joia
     public int Veins = -1;               // veios brilhando na superfície da bola
@@ -75,7 +74,7 @@ internal sealed class GemStyle
     public int GooBlob = -1;
     public float KillAge = 99f;
     public int VbRing = -1, VbRays = -1, VbCore = -1;   // explosão de abate de V Blood
-    public int KillCap = -1, KillStreak = -1, KillStreak2 = -1, LightFeather = -1, HaloRingTex = -1; public int[] HolyFire = Array.Empty<int>(), FireBack = Array.Empty<int>(), FireFront = Array.Empty<int>(), Veil = Array.Empty<int>(); public int FireBloom = -1, FireShard = -1, FireRim = -1; public int[] LightBat = Array.Empty<int>(); public bool KillGrab; public int[] HolyFlame = Array.Empty<int>(), KillRunes = Array.Empty<int>();   // segundos desde que a joia absorveu um abate (definido pela barra)
+    public int KillCap = -1, KillStreak = -1, KillStreak2 = -1, LightFeather = -1, HaloRingTex = -1; public int[] HolyFire = Array.Empty<int>(), FireBack = Array.Empty<int>(), FireFront = Array.Empty<int>(), Veil = Array.Empty<int>(); public int FireBloom = -1, FireShard = -1, FireRim = -1; public int[] LightBat = Array.Empty<int>(); public bool KillGrab; public int KillGrabHi = -1; public int[] HolyFlame = Array.Empty<int>(), KillRunes = Array.Empty<int>();   // segundos desde que a joia absorveu um abate (definido pela barra)
     public int BloodVeins = -1, BloodRing = -1, LuzBeam = -1, HaloGem = -1;
     public int GlobeShell = -1, Tesla3D = -1, Pillar3D = -1, Cloud3D = -1, CloudFlash = -1, OrbitCrystal = -1; public int[] PillarRunes = Array.Empty<int>(), WingL3 = Array.Empty<int>(), WingR3 = Array.Empty<int>();
     public int GlobeShellUnused = -1; public int[] StormCrack = Array.Empty<int>();
@@ -87,7 +86,12 @@ internal sealed class GemStyle
     public int[] GooLid = Array.Empty<int>();   // membrana de gosma abrindo sobre o encaixe
                                      // 3D: pedaço de fio arrebentado pendurado            // 3D: bola animada (gosma escorrendo)
     public float CollarScale = 1f;
-    public int[] RayFrames = Array.Empty<int>();   // raios do sol girando (estilo 3D)
+    public int[] RayFrames = Array.Empty<int>();
+    public int[] CoreFrames = Array.Empty<int>();   // núcleo de energia animado (estrela de luz, núcleo da tempestade)
+    public int[] GemCoreFrames = Array.Empty<int>(), SatFrames = Array.Empty<int>();
+    public int KillBeamTex = -1;   // feixe de energia do abate da Tempestade
+    public int RibbonTex = -1, LensTex = -1;   // abate do Caos: fita espaguetificada e onda de lente   // joia de energia desenhada por cima de tudo no centro (raio da Tempestade)
+    public bool EnergyOrb;                          // a pedra é uma esfera de energia (Luz, Tempestade, Caos): sem encaixe, sem joia rígida
     public int ChainAnchor = -1, ShadowDot = -1, Socket = -1, SocketPoolTex = -1;
     public int[] LinkVariants = Array.Empty<int>();   // elos de lado com torções diferentes                   // olhal 3D onde a corrente se prende                        // bola de pedra/metal: sem efeitos "dentro" dela   // estilo 3D: quadros da pedra lapidada girando
     public int Rift = -1, ChaosCircle = -1, LinkRune = -1;
@@ -156,6 +160,7 @@ internal sealed class GemStyle
         }
         ExtActive = Ext(1f);
         ExtIdle = Ext(0f);
+        ResetCosmicClock();   // a medição avançou o relógio das joias novas; recomeça do zero
     }
 
     /// <summary>
@@ -190,7 +195,7 @@ internal sealed class GemStyle
     public int[] Shine = Array.Empty<int>(); // brilho atravessando a joia (quadros)
     public int Glint = -1;                   // cintilação nas pontas
     public float[] TipX = Array.Empty<float>(), TipY = Array.Empty<float>(); // pontas da joia (coords da textura)
-    public bool AlwaysAnimate => Shine.Length > 0;
+    public bool AlwaysAnimate => Shine.Length > 0 || Cosmic || EnergyOrb;   // as esferas de energia nunca ficam paradas
 
     public const int Bruta = 0, Lapidada = 1, Bronzea = 2, Prateada = 3, Dourada = 4, Lustrosa = 5, Radiante = 6, Lendaria = 7;
 
@@ -198,11 +203,22 @@ internal sealed class GemStyle
     /// Monta as camadas do quadro. e = 0 encaixada .. 1 solta/ativa; t = segundos;
     /// level = nível de evolução; flash = 1..0 logo depois de subir de nível.
     /// </summary>
+    /// <summary>Escala da joia inteira na barra (para as esferas ficarem do mesmo tamanho entre si).</summary>
+    public float Scale = 1f;
+
     public void Frame(float e, float t, int level, float flash, List<Spr> o)
+    {
+        FrameCore(e, t, level, flash, o);
+        if (Scale == 1f) return;
+        for (int i = 0; i < o.Count; i++) { var sp = o[i]; sp.X *= Scale; sp.Y *= Scale; sp.W *= Scale; sp.H *= Scale; o[i] = sp; }
+    }
+
+    void FrameCore(float e, float t, int level, float flash, List<Spr> o)
     {
         o.Clear();
         _lv = level;
-        float lift = 0.30f * e, s = 1f + 0.06f * e;
+        if (Cosmic) { CosmicFrame(e, t, level, flash, o); return; }
+        float lift = (EnergyOrb ? 0f : 0.30f) * e, s = 1f + 0.06f * e;   // a estrela de luz não sai do sol
         float gx = 0f, gy = lift;            // centro da joia
         float gemRot = 0f, strain = 0f;
         if (Kind == GemArt.Sangue && e > 0.001f)
@@ -222,7 +238,7 @@ internal sealed class GemStyle
         }
         float beat = Kind == GemArt.Sangue ? Heart(t, e) : 0f;
         if (Kind == GemArt.Caos) beat = Combust(t, e).charge;
-        if (Kind == GemArt.Tempestade && BoltCore >= 0)
+        if (Kind == GemArt.Tempestade)
         {
             var (sc, ss, _) = Storm(t, e);
             beat = Math.Min(1f, 0.4f * sc + (ss >= 0f ? 1f - ss : 0f));
@@ -232,8 +248,8 @@ internal sealed class GemStyle
         if (Kind == GemArt.Corrompida) beat = breath;       // a respiração faz o papel do batimento
         if (Kind == GemArt.Gelo && GeloMode == 6) beat = CBat.Length > 0 ? WingBeat(t, e) : FrozenHeart(t, e);
         _esc = 0f;
-        var fight = Kind == GemArt.Caos && OrbRune >= 0 ? OrbFight(t, e) : (0f, 0f, -1, 0f, 0f);
-        if (Kind == GemArt.Caos && OrbRune >= 0 && e > 0.001f)
+        var fight = Kind == GemArt.Caos && OrbRune >= 0 && !EnergyOrb ? OrbFight(t, e) : (0f, 0f, -1, 0f, 0f);
+        if (Kind == GemArt.Caos && OrbRune >= 0 && !EnergyOrb && e > 0.001f)
         {
             float ten = fight.Item1, esc = fight.Item2;
             int bk = fight.Item3 >= 0 ? fight.Item3 : 0;
@@ -292,14 +308,14 @@ internal sealed class GemStyle
             o.Add(new Spr(Collar, 0, cy - 0.05f, 2.0f * flutter * CollarScale, 1.9f * CollarScale, 0, Math.Max(e, ek)));
             o.Add(new Spr(M1, 0, cy + 0.02f, 1.25f, 1.25f, 0, Math.Max(e, ek)));      // chifres menores
         }
-        if (Kind == GemArt.Luz && HolyFire.Length > 0 && LuzKillMode == 4 && KillAge < KillAbsorbLen) HolyFireBack(KillAge, t, gx, gy, o);
         bool killGlowAfterBall = Kind == GemArt.Sangue && KillAge < KillAbsorbLen;
         if (BallFrames.Length > 0)
         {
             // Gosma viva: escorre devagar em repouso e se agita com a Corrente ativa (dois quadros misturados, sem saltos).
-            float bp = t * (0.22f + 0.35f * e) + KillBoost(); bp -= MathF.Floor(bp);
+            float bp = t * (EnergyOrb ? 0.30f + 0.40f * e : 0.22f + 0.35f * e) + KillBoost(); bp -= MathF.Floor(bp);
             float fpos = bp * BallFrames.Length; int b0 = (int)fpos % BallFrames.Length, b1 = (b0 + 1) % BallFrames.Length;
             float bsz = 1f + 0.022f * breath * (0.4f + 0.6f * e);   // a gosma incha e murcha com a respiração
+            if (EnergyOrb) bsz *= Kind == GemArt.Tempestade ? 1.65f : 1.40f;   // esferas de energia são maiores que a pedra das outras
             o.Add(new Spr(BallFrames[b0], 0, 0, bsz, bsz, 0, 1));
             o.Add(new Spr(BallFrames[b1], 0, 0, bsz, bsz, 0, fpos - MathF.Floor(fpos)));
             if (BallGlow.Length > 0 && e > 0.01f)
@@ -317,8 +333,8 @@ internal sealed class GemStyle
             float kq = KillAge / KillAbsorbLen, kf = 1f - kq;
             if (BloodVeins >= 0) o.Add(new Spr(BloodVeins, 0, 0, 1, 1, 0, kf));
         }
-        if (Filaments.Length > 0) PlasmaGlobe(e, t, o);
-        if (GlobeShell >= 0)
+        if (Filaments.Length > 0 && !EnergyOrb) PlasmaGlobe(e, t, o);
+        if (GlobeShell >= 0 && !EnergyOrb)
         {
             var (sc3, st3, cyc3) = Storm(t, e);
             if (st3 >= 0f || (st3 < 0f && sc3 < 0.15f && e > 0.05f))
@@ -382,12 +398,9 @@ internal sealed class GemStyle
         }
         if (IceCrack.Length > 0) IceEnergy(e, t, o);
         if (BloodVeins >= 0) o.Add(new Spr(BloodVeins, 0, 0, 1, 1, 0, Math.Min(1f, (0.25f + 0.55f * beat) * (0.55f + 0.45f * e))));   // veias pulsando na hematita
-        if (ChaosCrackNet >= 0) o.Add(new Spr(ChaosCrackNet, 0, 0, 1, 1, 0, 0.35f + 0.25f * MathF.Sin(t * 2.2f) * MathF.Sin(t * 0.9f + 1f) + 0.35f * e));   // fendas de energia na pedra
-        if (level == Bronzea) o.Add(new Spr(RingBronze, 0, 0, 1, 1, 0, 1));
-        else if (level == Prateada) o.Add(new Spr(RingSilver, 0, 0, 1, 1, 0, 1));
-        else if (level >= Dourada) o.Add(new Spr(RingGold, 0, 0, 1, 1, 0, 1));
-        if (level >= Lendaria && RingGoo >= 0) o.Add(new Spr(RingGoo, 0, 0, 1, 1, 0, 1));   // Lendária: anel quase engolido pela gosma
-        if (Socket >= 0)
+        if (ChaosCrackNet >= 0 && !EnergyOrb) o.Add(new Spr(ChaosCrackNet, 0, 0, 1, 1, 0, 0.35f + 0.25f * MathF.Sin(t * 2.2f) * MathF.Sin(t * 0.9f + 1f) + 0.35f * e));   // fendas de energia na pedra
+        if (EnergyOrb) { }   // esfera de energia: sem encaixe esculpido nem sombra
+        else if (Socket >= 0)
         {
             // Encaixe esculpido na pedra (sempre ali; a joia o cobre quando está encaixada).
             o.Add(new Spr(Socket, 0, 0, 1, 1, 0, 1f));
@@ -426,7 +439,7 @@ internal sealed class GemStyle
             else o.Add(new Spr(Cracks, 0, 0, 1, 1, 0, e * (0.7f + 0.3f * MathF.Sin(t * 4.1f + 1f))));
         }
         if (LinkFace >= 0) Chains(e, t, gx, gy, s, gemRot, strain, o);
-        if (MLinkFace >= 0) MagicChains(e, t, gx, gy, s, fight, o);
+        if (MLinkFace >= 0 && !EnergyOrb) MagicChains(e, t, gx, gy, s, fight, o);
         if (GooStrand.Length > 0 && e > 0.02f) GooStrands(e, t, gx, gy, s, o);
         if (Iris >= 0) LiveEye(e, t, gx, gy, s, breath, o, GemFrames.Length > 0 ? 1 : 3);   // 3D: o olho vai por cima da pedra (abaixo)
         if (GarEyes >= 0) Gargoyle(e, t, gx, gy, s, on && level >= Lendaria, o, false);
@@ -452,7 +465,34 @@ internal sealed class GemStyle
             batGlow = gi;
         }
         if (VampInner >= 0) o.Add(new Spr(VampInner, gx, gy, s, s, gemRot, 1));   // 3D: o vampiro fica dentro, o gelo transparente vai por cima
-        o.Add(new Spr(gemTex, gx, gy, s, s, gemRot, 1));
+        if (CoreFrames.Length > 0)
+        {
+            // Estrela de luz: dois quadros misturados, os raios pulsam e escorrem (mais vivos com a Corrente ativa).
+            float sp = t * (Kind == GemArt.Tempestade ? 0.6f + 0.6f * e : 0.25f + 0.35f * e) + KillBoost() * 0.7f; sp -= MathF.Floor(sp);   // o relâmpago tremula rápido
+            float sf = sp * CoreFrames.Length; int s0 = (int)sf % CoreFrames.Length, s1 = (s0 + 1) % CoreFrames.Length;
+            float ss = Kind == GemArt.Tempestade ? 1.65f * (1f + 0.03f * e) : s * 2.0f * (1f + 0.04f * MathF.Sin(t * 2.3f) + 0.08f * e);   // tempestade: arcos na escala do anel   // maior que o sol: os raios saem para fora do disco
+            if (Kind == GemArt.Tempestade)
+            {
+                // Relâmpago não se mistura: cada quadro aparece inteiro, com um piscar no começo de cada um.
+                float fq = sf - MathF.Floor(sf);
+                o.Add(new Spr(CoreFrames[s0], gx, gy, ss, ss, 0, fq < 0.15f ? 1f : 0.75f + 0.25f * (1f - fq)));
+            }
+            else
+            {
+                o.Add(new Spr(CoreFrames[s0], gx, gy, ss, ss, 0, 1f));
+                o.Add(new Spr(CoreFrames[s1], gx, gy, ss, ss, 0, sf - MathF.Floor(sf)));
+            }
+        }
+        else if (!EnergyOrb) o.Add(new Spr(gemTex, gx, gy, s, s, gemRot, 1));
+        if (GemCoreFrames.Length > 0)
+        {
+            // Núcleo de plasma: quadros misturados (as labaredas escorrem sem salto); cresce e acelera com a Corrente.
+            float gp = t * (0.45f + 0.45f * e) + KillBoost(); gp -= MathF.Floor(gp);
+            float gf = gp * GemCoreFrames.Length; int gi = (int)gf % GemCoreFrames.Length, gj = (gi + 1) % GemCoreFrames.Length;
+            float gs = s * 1.6f * (1f + 0.10f * e + 0.04f * MathF.Sin(t * 3.1f));   // pulsar: jatos cruzam o anel
+            o.Add(new Spr(GemCoreFrames[gi], gx, gy, gs, gs, 0, 1f));
+            o.Add(new Spr(GemCoreFrames[gj], gx, gy, gs, gs, 0, gf - MathF.Floor(gf)));
+        }
         if (Iris >= 0 && GemFrames.Length > 0) LiveEye(e, t, gx, gy, s, breath, o, 2);
         if (RayFrames.Length > 0)
         {
@@ -468,8 +508,8 @@ internal sealed class GemStyle
         if (IceGlowA >= 0) TrueIce(e, t, gx, gy, s, o, on && level >= Lendaria);
         if (GarEyes >= 0) Gargoyle(e, t, gx, gy, s, on && level >= Lendaria, o, true);
         if (FlameInA >= 0) ChaosCrystal(e, t, gx, gy, s, o);
-        if (OrbRune >= 0) RuneOrb(e, t, gx, gy, s, fight, o);
-        if (BoltCore >= 0) LiveBolt(e, t, gx, gy, s, on && level >= Lendaria, cy, o);
+        if (OrbRune >= 0 && !EnergyOrb) RuneOrb(e, t, gx, gy, s, fight, o);
+        if (BoltCore >= 0 && !EnergyOrb) LiveBolt(e, t, gx, gy, s, on && level >= Lendaria, cy, o);
         if (level >= Lendaria && Kind == GemArt.Gelo && GeloMode == 6 && CBat.Length == 0) IceWings(e, t, gx, gy, cy, false, o);
         if (Liquid.Length > 0)
         {
@@ -507,7 +547,7 @@ internal sealed class GemStyle
         if (on) AuraFront(ea, t, level, o);
         if (KillAge < KillAbsorbLen) KillAbsorb(KillAge, t, gx, gy, cy, o);
         if (Icicle.Length > 0) IceBurst(e, t, level, o, true);
-        if (SpikeTex >= 0) ChaosImplode(e, t, level, gx, gy, o);
+        if (Kind == GemArt.Caos && EnergyOrb) ChaosImplode(e, t, level, gx, gy, o);
         if (GlobeShell >= 0) StormBurst(e, t, level, gx, gy, o);
         if (BloodVeins >= 0) BloodBurst(e, t, level, gx, gy, o);
         if (LuzBeam >= 0) SunFlare(e, t, level, gx, gy, o);
@@ -623,24 +663,6 @@ internal sealed class GemStyle
         }
     }
 
-    /// <summary>Estalactite (ponta para baixo): pingente principal com um ou dois menores grudados.</summary>
-    internal static Gem3D.Mesh IcicleMesh(int variant)
-    {
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        void Add(float x, float top, float len, float w)
-        {
-            var m = Gem3D.CrystalPoint(0.30f, -0.95f, 0.65f, 0.95f);
-            var r = new Gem3D.Mesh();
-            foreach (var v in m.V) r.V.Add(new V3(x + v.X * w, top - (v.Y + 0.95f) / 1.9f * len, v.Z * w));
-            foreach (var f in m.F) r.F.Add(f);
-            parts.Add((r, V3.Zero, 1f));
-        }
-        Add(0f, 0.95f, 1.9f, 0.55f);
-        if (variant != 1) Add(-0.20f, 0.85f, 1.0f, 0.32f);
-        if (variant != 0) Add(0.20f, 0.88f, 1.25f, 0.30f);
-        return Gem3D.Merge(parts.ToArray());
-    }
-
     /// <summary>
     /// Coroa de estalactites: ao ativar, pontas de gelo brotam da borda da pedra, uma depois da outra (as de cima
     /// para fora como uma coroa, as de baixo penduradas); as de baixo pingam gotas.
@@ -716,6 +738,35 @@ internal sealed class GemStyle
     }
 
     /// <summary>
+    /// Lendária da Tempestade: estrelas binárias. Duas estrelinhas de plasma orbitam a esfera numa órbita inclinada
+    /// (a de trás é desenhada antes da esfera, a da frente depois); com a Corrente, raios pulam delas para o anel.
+    /// </summary>
+    void Binary(float e, float t, float cy, bool front, List<Spr> o)
+    {
+        if (SatFrames.Length == 0) return;
+        int fr = (int)MathF.Floor(t * 12f);
+        for (int k = 0; k < 2; k++)
+        {
+            float ang = t * (0.45f + 0.55f * e) + k * MathF.PI;
+            float depth = MathF.Sin(ang);                    // >0: na frente
+            if ((depth > 0f) != front) continue;
+            float x = MathF.Cos(ang) * 1.30f, y = cy * 0.5f + 0.10f + depth * 0.32f;
+            float sz = 0.50f * (1f + 0.18f * depth);
+            float ff = t * 1.1f + k * 0.5f; float fp = (ff - MathF.Floor(ff)) * SatFrames.Length;
+            int i0 = (int)fp % SatFrames.Length, i1 = (i0 + 1) % SatFrames.Length;
+            float dim = 0.75f + 0.25f * (depth + 1f) * 0.5f;
+            o.Add(new Spr(SatFrames[i0], x, y, sz, sz, 0, dim));
+            o.Add(new Spr(SatFrames[i1], x, y, sz, sz, 0, dim * (fp - MathF.Floor(fp))));
+            // raio para o anel (mais frequente com a Corrente ativa)
+            if (Lightning.Length > 0 && Hash(fr * 17 + k * 5) < (e > 0.01f ? 0.25f + 0.45f * e : 0.06f))
+            {
+                float d = MathF.Sqrt(x * x + y * y);
+                Strike(x, y, x / d * 0.92f, y / d * 0.92f, 0.16f, fr + k * 3, Math.Max(0.5f, e) * dim, o);
+            }
+        }
+    }
+
+    /// <summary>
     /// Lendária da Tempestade: duas bobinas de Tesla de cobre sempre de pé ao lado da pedra. Encaixada, só um arco
     /// pequeno estala no topo de vez em quando; ativa, a energia sobe pelos anéis e arcos ligam as bobinas ao globo.
     /// </summary>
@@ -751,9 +802,15 @@ internal sealed class GemStyle
     public const float KillArrive = 0.75f;
     const int KillN = 16;
     /// <summary>Quando o abate chega na joia (algumas versões da Luz são mais lentas).</summary>
-    public float KillArriveT => Kind == GemArt.Gelo && CBat.Length > 0 ? 2.45f : Kind == GemArt.Tempestade && GlobeShell >= 0 ? 0.80f : Kind != GemArt.Luz ? KillArrive : LuzKillMode switch { 4 => 1.35f, 5 => 1.0f, 6 => 1.05f, 7 => 1.15f, 1 => 0.75f, _ => 0.75f };
-    public float KillDur => Kind == GemArt.Luz ? KillArriveT + 0.65f : (Kind == GemArt.Gelo && CBat.Length > 0) || (Kind == GemArt.Tempestade && GlobeShell >= 0) ? KillArriveT + 0.35f : KillGrab ? 1.05f : KillStreak >= 0 ? 1.0f : KillArrive + (KillCap >= 0 ? 0.55f : KillN * 0.035f);
-    public float KillAbsorbLen => Kind == GemArt.Luz ? (LuzKillMode == 4 ? 2.7f : 1.3f) : Kind == GemArt.Caos && KillRunes.Length > 0 ? 1.4f : 1.1f;
+    public const float BloodSlow = 1.6f, StormSlow = 1.6f, ChaosSlow = 1.5f;
+    /// <summary>Atraso irregular do item k: uns saem juntos, outros sozinhos (grupos de ~0.09).</summary>
+    static float Stagger(int k, float step = 0.09f) => MathF.Floor(Hash(k * 31 + 7) * 4f) * step + Hash(k * 3 + 1) * step * 0.25f;
+    /// <summary>Velocidade própria do item k (0.85 a 1.2).</summary>
+    static float Pace(int k) => 0.85f + 0.35f * Hash(k * 17 + 3);
+    static readonly float[] GrabDelay = { 0.06f, 0f, 0.06f, 0.15f };   // atraso de cada tentáculo (tempo normalizado)
+    public float KillArriveT => Cosmic ? CosmicArrive : Kind == GemArt.Luz ? 1.3f : Kind == GemArt.Caos && KillRunes.Length > 0 ? (0.14f + KillArrive) * ChaosSlow : Kind == GemArt.Sangue && KillStreak >= 0 ? 0.75f * BloodSlow : KillGrab ? (0.92f + 0.15f) * 1.7f : Kind == GemArt.Gelo && CBat.Length > 0 ? 2.45f : Kind == GemArt.Tempestade && GlobeShell >= 0 ? 0.95f * StormSlow : KillArrive;
+    public float KillDur => Cosmic ? CosmicArrive + 0.1f : Kind == GemArt.Luz ? 1.55f : Kind == GemArt.Caos && KillRunes.Length > 0 ? (0.32f + KillArrive * 1.2f) * ChaosSlow + 0.1f : Kind == GemArt.Luz ? KillArriveT + 0.65f : (Kind == GemArt.Gelo && CBat.Length > 0) || (Kind == GemArt.Tempestade && GlobeShell >= 0) ? KillArriveT + 0.35f : KillGrab ? (1.05f + 0.15f) * 1.7f : KillStreak >= 0 ? (Kind == GemArt.Sangue ? BloodSlow : 1.0f) : KillArrive + (KillCap >= 0 ? 0.55f : KillN * 0.035f);
+    public float KillAbsorbLen => Cosmic ? CosmicAbsorb : Kind == GemArt.Luz ? 1.2f : Kind == GemArt.Caos && KillRunes.Length > 0 ? 1.4f : 1.1f;
     public const float KillAbsorbDur = 2.8f;   // o maior de todos (a barra usa para manter a joia redesenhando)
 
     /// <summary>Gosma: uma volta a mais no escoamento logo depois de absorver (fecha o ciclo, sem salto).</summary>
@@ -807,65 +864,113 @@ internal sealed class GemStyle
         o.Add(new Spr(Veil[f1], cx, cy2, w, h, rot, alpha * fr));
     }
 
-    /// <summary>Fogo sagrado atrás da pedra: véus altos subindo bem acima dela, ondulando.</summary>
-    void HolyFireBack(float a, float t, float gx, float gy, List<Spr> o)
-    {
-        float k = HolyFireK(a);
-        if (k <= 0f || Veil.Length == 0) return;
-        float H = 3.4f * (0.35f + 0.65f * k), baseY = gy - 0.30f;
-        VeilLayer(t, 0.55f, 0.00f, gx - 0.12f, baseY, 1.6f, H, 4f + 3f * MathF.Sin(t * 0.7f), k * 0.9f, o);
-        VeilLayer(t, 0.70f, 0.41f, gx + 0.18f, baseY, 1.3f, H * 0.85f, -6f + 3f * MathF.Sin(t * 0.8f + 1f), k * 0.8f, o);
-        VeilLayer(t, 0.45f, 0.73f, gx, baseY, 2.0f, H * 1.05f, 0f, k * 0.6f, o);
-    }
-
-    /// <summary>
-    /// Fogo sagrado na frente: véu fino por cima, clarão amarelo intenso na base da pedra, borda da joia acesa
-    /// em brasa e lascas de luz espirrando para os lados.
-    /// </summary>
-    void HolyFireFront(float a, float t, float gx, float gy, List<Spr> o)
-    {
-        float k = HolyFireK(a);
-        if (k <= 0f || Veil.Length == 0) return;
-        float H = 3.0f * (0.35f + 0.65f * k), baseY = gy - 0.25f;
-        VeilLayer(t, 0.80f, 0.23f, gx + 0.05f, baseY, 1.1f, H, 2f + 3f * MathF.Sin(t * 0.9f), k * 0.45f, o);
-        // Borda da pedra acesa (como o corpo do personagem em brasa).
-        if (FireRim >= 0) o.Add(new Spr(FireRim, gx, gy, 1f, 1f, t * 25f, k * (0.7f + 0.3f * MathF.Sin(t * 11f))));
-        // Clarão na base: o ponto mais quente, pulsando rápido.
-        float pul = 0.85f + 0.15f * MathF.Sin(t * 17f) * MathF.Sin(t * 7f + 1f);
-        if (FireBloom >= 0)
-        {
-            o.Add(new Spr(FireBloom, gx, gy - 0.40f, 1.30f * pul, 0.55f * pul, 0, k));
-            o.Add(new Spr(FireBloom, gx, gy - 0.30f, 0.55f, 0.35f, 0, k * 0.7f));
-        }
-        // Pontos de luz subindo dentro dos véus, balançando (como poeira brilhante na chama).
-        for (int j = 0; j < 14; j++)
-        {
-            float sp = 0.35f + 0.35f * Hash(j * 9);
-            float u = (t * sp + Hash(j * 5)) % 1f; int cyc = (int)(t * sp + Hash(j * 5));
-            float x = gx + (Hash(j * 3 + cyc * 13) - 0.5f) * 0.9f * (0.4f + u) + 0.12f * MathF.Sin(u * 8f + j * 1.3f);
-            float y = gy - 0.2f + u * 2.6f * (0.4f + 0.6f * k);
-            float sz = (0.05f + 0.07f * Hash(j + cyc)) * (1f - u * 0.6f) * (0.7f + 0.3f * MathF.Sin(t * 13f + j));
-            if (Particle >= 0) o.Add(new Spr(Particle, x, y, sz, sz, t * 60f, k * MathF.Sin(MathF.PI * u)));
-        }
-        // Lascas de luz espirrando para os lados, perto da base.
-        if (FireShard >= 0)
-            for (int j = 0; j < 8; j++)
-            {
-                float per = 0.55f + 0.3f * Hash(j * 3);
-                float u = (t / per + Hash(j * 7)) % 1f; int cyc = (int)(t / per + Hash(j * 7));
-                if (Hash(cyc * 13 + j) < 0.35f) continue;
-                float side = Hash(cyc * 5 + j) < 0.5f ? -1f : 1f;
-                float x = gx + side * (0.25f + 0.75f * u), y = gy - 0.25f + 0.12f * u - 0.25f * u * u + (Hash(j + cyc) - 0.5f) * 0.25f;
-                o.Add(new Spr(FireShard, x, y, 0.16f, 0.30f, side * (75f + 20f * Hash(cyc + j)), k * (1f - u)));
-            }
-    }
 
     /// <summary>
     /// Trajeto do abate (em pixels da tela, saindo de "from" até "to"), do jeito de cada elemento.
     /// p = segundos desde o abate; unit = tamanho do botão em pixels.
     /// </summary>
+    /// <summary>
+    /// Abate da Luz "Supernova invertida": o alvo implode num ponto (um anel de luz se fecha sobre ele), o ponto
+    /// dispara como estrela cadente até a joia com um rastro longo e, ao chegar, o disco do buraco branco acelera.
+    /// </summary>
+    void ReverseNova(float p, float t, float fx, float fy, float tx, float ty, float dx, float dy, float nx, float ny, float dist, float unit, List<Spr> o)
+    {
+        float A = KillArriveT, q = p / A;
+        float ang = MathF.Atan2(ty - fy, tx - fx) * 57.3f;
+        const float IMP = 0.35f;
+        if (q < IMP)
+        {
+            // implosão: anel se fechando e o ponto ficando cada vez mais brilhante
+            float u = q / IMP;
+            float rs = unit * (2.6f - 2.3f * u * u);
+            if (LensTex >= 0) o.Add(new Spr(LensTex, fx, fy, rs, rs, u * 90f, MathF.Sin(u * MathF.PI) * 0.9f + 0.1f));
+            if (Halo >= 0) o.Add(new Spr(Halo, fx, fy, unit * (0.4f + 0.6f * u), unit * (0.4f + 0.6f * u), 0, 0.5f + 0.5f * u));
+            return;
+        }
+        if (q >= 1f) return;
+        // estrela cadente: parte rápido e ainda acelera; rastro estica com a velocidade
+        float v = (q - IMP) / (1f - IMP);
+        float u2 = v * v * (1.5f - 0.5f * v);
+        float hx = fx + (tx - fx) * u2, hy = fy + (ty - fy) * u2;
+        float tail = Math.Min(u2, 0.15f + 0.45f * v);
+        float sx = fx + (tx - fx) * (u2 - tail), sy = fy + (ty - fy) * (u2 - tail);
+        float bl = MathF.Sqrt((hx - sx) * (hx - sx) + (hy - sy) * (hy - sy));
+        for (int k = 0; k < 3; k++)
+        {
+            // rastro em camadas: mais curto e largo perto da cabeça, longo e fino atrás
+            float f = 1f - k * 0.3f;
+            float cx = hx - (hx - sx) * f * 0.5f, cy = hy - (hy - sy) * f * 0.5f;
+            o.Add(new Spr(RibbonTex, cx, cy, bl * f + unit * 0.3f, unit * (0.18f + 0.16f * k), ang, 0.9f - k * 0.25f));
+        }
+        if (Halo >= 0) o.Add(new Spr(Halo, hx, hy, unit * 1.0f, unit * 1.0f, 0, 1f));
+        // faíscas soltando da cabeça
+        for (int k = 0; k < 3; k++)
+        {
+            float a2 = Hash((int)(t * 30f) * 3 + k) * MathF.Tau, l = unit * (0.3f + 0.3f * Hash(k + (int)(t * 30f)));
+            o.Add(new Spr(RibbonTex, hx - MathF.Cos(a2) * l * 0.5f, hy - MathF.Sin(a2) * l * 0.5f, l, unit * 0.08f, a2 * 57.3f, 0.7f));
+        }
+    }
+
+    /// <summary>
+    /// Abate do Caos: espaguetificação. A essência do alvo estica numa fita roxa que vem até o buraco, dá voltas
+    /// cada vez mais fechadas em volta dele (acelerando) e some no centro; a ponta é fina, a cauda ainda gorda.
+    /// </summary>
+    void Spaghetti(float p, float t, float fx, float fy, float tx, float ty, float dx, float dy, float nx, float ny, float dist, float unit, List<Spr> o)
+    {
+        float A = KillArriveT;
+        float q = Math.Clamp(p / A, 0f, 1f);
+        // o alvo sendo puxado: brilho roxo esticando na direção do buraco
+        if (q < 0.5f && Halo >= 0)
+        {
+            float pull = q / 0.5f;
+            o.Add(new Spr(Halo, fx + dx * 0.04f * pull, fy + dy * 0.04f * pull, unit * (0.9f + 0.3f * pull), unit * (0.9f - 0.4f * pull), MathF.Atan2(dy, dx) * 57.3f, 1f - pull * 0.6f));
+        }
+        if (p > A + 0.25f) return;
+        float R0 = unit * 1.35f, dir = 1f;
+        float th0 = MathF.Atan2(fy - ty, fx - tx);   // entra na órbita pelo lado de onde veio
+        (float x, float y) Path(float tau)
+        {
+            // 0..0.4: vem do alvo até a órbita (curvando); 0.4..1: espiral fechando (2 voltas) até o centro
+            if (tau < 0.4f)
+            {
+                float u = tau / 0.4f, ue = u * u * (3f - 2f * u);
+                float ex = tx + MathF.Cos(th0) * R0, ey = ty + MathF.Sin(th0) * R0 * 0.55f;   // mesmo ponto onde a espiral começa
+                float bx = fx + (ex - fx) * ue + nx * MathF.Sin(u * MathF.PI) * dist * 0.12f;
+                float by = fy + (ey - fy) * ue + ny * MathF.Sin(u * MathF.PI) * dist * 0.12f;
+                return (bx, by);
+            }
+            float w = (tau - 0.4f) / 0.6f;
+            float th = th0 + dir * w * MathF.Tau * 2f;
+            float r = R0 * MathF.Pow(1f - w, 1.3f);
+            return (tx + MathF.Cos(th) * r, ty + MathF.Sin(th) * r * 0.55f);   // órbita achatada: no plano do disco
+        }
+        float qh = MathF.Pow(q, 1.6f);                          // acelera chegando perto
+        float len = 0.10f + 0.30f * q;                          // estica com o tempo
+        float qt = MathF.Max(0f, qh - len);
+        float fadeEnd = p > A ? 1f - (p - A) / 0.25f : 1f;
+        const int N = 26;
+        var (px, py) = Path(qt);
+        for (int i = 1; i <= N; i++)
+        {
+            float tau = qt + (qh - qt) * i / N;
+            var (cx, cy) = Path(tau);
+            float sx = cx - px, sy = cy - py, sl = MathF.Sqrt(sx * sx + sy * sy);
+            if (sl > 1e-4f)
+            {
+                float k = i / (float)N;                         // 0 cauda .. 1 ponta
+                float w = unit * (0.95f * (1f - k) + 0.14f) * (1f - 0.4f * q);   // cauda gorda, ponta fina
+                float a = Math.Min(1f, (0.35f + 0.65f * k) * 1.2f) * fadeEnd;
+                o.Add(new Spr(RibbonTex, (cx + px) * 0.5f, (cy + py) * 0.5f, sl * 2.2f + w * 0.9f, w, MathF.Atan2(sy, sx) * 57.3f, a * 0.85f));
+            }
+            px = cx; py = cy;
+        }
+        // brilho na ponta (a parte que está caindo)
+        if (Halo >= 0 && qh < 0.999f) o.Add(new Spr(Halo, px, py, unit * 0.45f, unit * 0.45f, 0, fadeEnd));
+    }
+
     public void KillTravel(float p, float t, float fx, float fy, float tx, float ty, float unit, List<Spr> o)
     {
+        if (Cosmic) { CosmicTravel(p, t, fx, fy, tx, ty, unit, o); return; }
         float dx = tx - fx, dy = ty - fy, dist = MathF.Max(1f, MathF.Sqrt(dx * dx + dy * dy));
         float nx = -dy / dist, ny = dx / dist;
         if (Kind == GemArt.Gelo && CBat.Length > 0)
@@ -885,9 +990,10 @@ internal sealed class GemStyle
             float shardA = carried ? Math.Max(0f, 1f - (pp - 0.60f) / 0.30f) : 1f;
             for (int k = 0; k < 8 && IceShard.Length > 0; k++)
             {
-                float an = k / 8f * MathF.Tau + 0.3f, ln = unit * (0.55f + 0.30f * Hash(k * 3)) * frz;
+                float fk = Math.Clamp((pp - Hash(k * 11) * 0.12f) / 0.25f, 0f, 1f); fk = 1f - (1f - fk) * (1f - fk);   // cada cristal no seu tempo
+                float an = k / 8f * MathF.Tau + 0.3f, ln = unit * (0.55f + 0.30f * Hash(k * 3)) * fk;
                 float cx = fx + MathF.Cos(an) * ln * 0.55f, cy2 = fy + MathF.Sin(an) * ln * 0.55f;
-                o.Add(new Spr(IceShard[k % IceShard.Length], cx, cy2, unit * 0.26f * frz, ln, an * 57.3f - 90f, shardA));
+                o.Add(new Spr(IceShard[k % IceShard.Length], cx, cy2, unit * 0.26f * fk, ln, an * 57.3f - 90f, shardA));
             }
             if (FrostRing >= 0 && pp < 0.6f) { float r = unit * (0.4f + 1.4f * frz); o.Add(new Spr(FrostRing, fx, fy, r, r, t * 20f, (1f - frz * 0.6f))); }
             // Alma congelada: brilho azul com um núcleo branco, pulsando.
@@ -910,6 +1016,7 @@ internal sealed class GemStyle
         }
         if (Kind == GemArt.Tempestade && GlobeShell >= 0 && Lightning.Length > 0)
         {
+            p /= StormSlow;
             // O alvo carrega (faíscas em volta), e o raio é puxado dele: nas Lendárias cai nos para-raios das
             // asas e corre por elas até a joia; nas outras, salta em arcos direto no raio de citrino.
             int fr = (int)(t * 22f);
@@ -924,12 +1031,47 @@ internal sealed class GemStyle
                 if (Halo >= 0) o.Add(new Spr(Halo, fx, fy, unit * (0.6f + 0.8f * chg), unit * (0.6f + 0.8f * chg), 0, chg));
             }
             if (p < 0.25f) return;
-            float q = Math.Clamp((p - 0.25f) / (KillArriveT - 0.25f), 0f, 1f);
-            float fade = p > KillArriveT ? Math.Max(0f, 1f - (p - KillArriveT) / 0.3f) : 1f;
+            float A0 = KillArriveT / StormSlow;
+            float qAll = Math.Clamp((p - 0.25f) / (A0 - 0.25f), 0f, 1f);
+            float fade = p > A0 ? Math.Max(0f, 1f - (p - A0) / 0.3f) : 1f;
             bool wings = _lv >= Lendaria && WingL3.Length > 0;
+            if (EnergyOrb && !wings && KillBeamTex >= 0)
+            {
+                // Feixe de energia caindo no pulsar: sai devagar e acelera (como quem cai), o rastro estica com a
+                // velocidade; dois feixes finos acompanham um pouco atrás.
+                float ddx = tx - fx, ddy = ty - fy;
+                float bang = MathF.Atan2(ddy, ddx) * 180f / MathF.PI - 90f;
+                for (int b = 0; b < 3; b++)
+                {
+                    float qb = Math.Clamp((qAll - b * 0.07f) / (1f - b * 0.07f), 0f, 1f);
+                    if (qb <= 0f) continue;
+                    float u = MathF.Pow(qb, 2.4f);                         // queda: acelera até o impacto
+                    float tail = Math.Min(u, 0.12f + 0.55f * qb * qb);    // rastro mais longo quanto mais rápido
+                    float sideOff = (b == 0 ? 0f : (b == 1 ? -1f : 1f)) * unit * 0.10f * (1f - u);
+                    float hx = fx + ddx * u + nx * sideOff, hy = fy + ddy * u + ny * sideOff;
+                    float sx = fx + ddx * (u - tail) + nx * sideOff, sy = fy + ddy * (u - tail) + ny * sideOff;
+                    float bl = MathF.Sqrt((hx - sx) * (hx - sx) + (hy - sy) * (hy - sy)) + unit * 0.25f;
+                    float bw = unit * (b == 0 ? 1.0f : 0.45f);
+                    float ba = fade * (b == 0 ? 1f : 0.7f);
+                    o.Add(new Spr(KillBeamTex, (hx + sx) * 0.5f, (hy + sy) * 0.5f, bw, bl, bang, ba));
+                    if (b == 0)
+                    {
+                        if (Halo >= 0) o.Add(new Spr(Halo, hx, hy, unit * 1.1f, unit * 1.1f, 0, ba));
+                        // faíscas estalando na cabeça do feixe
+                        for (int k = 0; k < 2; k++)
+                        {
+                            float an = Hash(fr * 5 + k) * MathF.Tau, l = unit * 0.25f;
+                            Strike(hx, hy, hx + MathF.Cos(an) * l, hy + MathF.Sin(an) * l, unit * 0.12f, fr + k, ba, o);
+                        }
+                    }
+                }
+                return;
+            }
             int nb = wings ? 2 : 3;
             for (int b = 0; b < nb; b++)
             {
+                float q = Math.Clamp((qAll - Stagger(b, 0.12f)) / Pace(b) * 1.15f, 0f, 1f);   // cada raio no seu tempo
+                if (q <= 0f) continue;
                 float ex, ey;
                 if (wings)
                 {
@@ -975,245 +1117,128 @@ internal sealed class GemStyle
         }
         if (KillGrab)
         {
-            // Simbionte: tentáculos de gosma saem da joia, se esticam até o alvo, agarram, e voltam
-            // puxando um bolo de gosma acesa em verde.
-            const int NT = 3;
-            float ext = p < 0.32f ? 1f - Sq(1f - p / 0.32f) : p < 0.42f ? 1f : Math.Max(0f, 1f - Sq((p - 0.42f) / 0.38f));
-            bool back = p >= 0.42f;
+            // Simbionte (estilo Venom): tentáculos de gosma brilhante saem da joia ondulando, se enroscam no
+            // alvo com filetes finos, arrancam a essência corrompida e voltam esticando fios de gosma.
+            const float S = 1.7f;                 // mais lento: tudo abaixo está em tempo normalizado (q)
+            float q = p / S;
+            const int NT = 4, SEG = 22;
+            float qAll = q;
+            void Seg(int tex, float x0, float y0, float x1, float y1, float w, float a)
+            {
+                float l = MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+                float an = MathF.Atan2(y1 - y0, x1 - x0) * 180f / MathF.PI - 90f;
+                o.Add(new Spr(tex, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, w, l * 1.35f + w * 0.3f, an, a));
+            }
             for (int k = 0; k < NT; k++)
             {
-                float side = (k - 1) * 0.55f + (Hash(k * 7) - 0.5f) * 0.2f;
-                const int SEG = 80;
-                float tipX = 0, tipY = 0;
+                // Cada tentáculo no seu tempo: um chega antes, outros juntos, outro atrasado.
+                q = qAll - GrabDelay[k];
+                if (q <= 0f) continue;
+                float reach = q < 0.38f ? 1f - Sq(1f - q / 0.38f) : 1f;
+                float ext = q < 0.50f ? reach : Math.Max(0f, 1f - Sq((q - 0.50f) / 0.42f));
+                bool back = q >= 0.50f;
+                float grip = Math.Clamp((q - 0.34f) / 0.16f, 0f, 1f);
+                float side = (k - 1.5f) * 0.58f + (Hash(k * 7) - 0.5f) * 0.15f;
+                float thick = 0.85f + 0.35f * Hash(k * 13);
+                float ph = k * 1.9f;
+                float px0 = 0, py0 = 0, tipX = tx, tipY = ty, tnx = 0, tny = 0;
+                if (ext <= 0.02f) continue;
                 for (int i = 0; i <= SEG; i++)
                 {
-                    float u = 0.10f + i / (float)SEG * (ext - 0.10f);                // da borda da joia até a ponta
-                    if (ext <= 0.10f) break;
+                    float along = i / (float)SEG;                     // 0 base .. 1 ponta
+                    float u = along * ext;
                     float m = 1f - u;
-                    // Da joia (to) até o alvo (from), com arco e contorção.
-                    float c1x = tx + nx * side * dist * 0.45f - dx * 0.15f, c1y = ty + ny * side * dist * 0.45f - dy * 0.15f;
-                    float c2x = fx + nx * side * dist * 0.15f + dx * 0.10f, c2y = fy + ny * side * dist * 0.15f + dy * 0.10f;
-                    float x = m * m * m * tx + 3 * m * m * u * c1x + 3 * m * u * u * c2x + u * u * u * fx;
-                    float y = m * m * m * ty + 3 * m * m * u * c1y + 3 * m * u * u * c2y + u * u * u * fy;
-                    float wr = (MathF.Sin(u * 12f - t * 10f + k * 2f) + 0.5f * (GemArt.SmoothNoise(u * 6f + t * 3f, k + 30) - 0.5f)) * unit * 0.14f * MathF.Sin(MathF.PI * Math.Min(1f, u / Math.Max(0.05f, ext)));
+                    // Cada tentáculo sai de um ponto da joia e agarra um ponto diferente do alvo: ficam separados.
+                    // Raiz na borda da pedra, do lado do alvo.
+                    float ax = tx - dx / dist * unit * 0.42f + nx * side * unit * 0.22f, ay = ty - dy / dist * unit * 0.42f + ny * side * unit * 0.22f;
+                    float bx0 = fx + nx * side * unit * 0.55f, by0 = fy + ny * side * unit * 0.55f;
+                    float c1x = ax + nx * side * dist * 0.30f - dx * 0.10f, c1y = ay + ny * side * dist * 0.30f - dy * 0.10f;
+                    float c2x = bx0 + nx * side * dist * 0.12f + dx * 0.12f, c2y = by0 + ny * side * dist * 0.12f + dy * 0.12f;
+                    float x = m * m * m * ax + 3 * m * m * u * c1x + 3 * m * u * u * c2x + u * u * u * bx0;
+                    float y = m * m * m * ay + 3 * m * m * u * c1y + 3 * m * u * u * c2y + u * u * u * by0;
+                    // Ondas que correm pelo tentáculo (duas frequências) + balanço lento: movimento líquido.
+                    float env = MathF.Sin(MathF.PI * Math.Min(1f, along)) * (0.6f + 0.4f * along);
+                    float wav = MathF.Sin(along * 9f - t * 5.5f + ph) * 0.65f + MathF.Sin(along * 17f - t * 9f + ph * 1.7f) * 0.25f
+                              + (GemArt.SmoothNoise(along * 4f + t * 1.2f, k + 30) - 0.5f) * 0.8f;
+                    float wr = wav * env * unit * (0.20f + 0.12f * (1f - grip));
                     x += nx * wr; y += ny * wr;
-                    float along = i / (float)SEG;                                     // 0 base .. 1 ponta
-                    float w = unit * (0.26f - 0.18f * along) * (0.8f + 0.4f * GemArt.SmoothNoise(along * 8f - t * 6f, k));
-                    o.Add(new Spr(KillCap, x, y, w, w * 1.3f, 0, Math.Min(1f, ext * 4f)));
-                    tipX = x; tipY = y;
+                    if (i > 0)
+                    {
+                        // Afina até a ponta, com "pulsos" de gosma descendo pelo tentáculo.
+                        float bulge = 1f + 0.25f * MathF.Pow(Math.Max(0f, MathF.Sin(along * 6f - t * 7f + ph)), 3f);
+                        float w = unit * thick * (0.42f - 0.30f * along) * bulge;
+                        Seg(KillGrabHi, px0, py0, x, y, w, Math.Min(1f, ext * 5f));   // tubo com brilho molhado
+                        float lx = x - px0, ly = y - py0, ll = MathF.Max(1e-4f, MathF.Sqrt(lx * lx + ly * ly));
+                        tnx = -ly / ll; tny = lx / ll;
+                    }
+                    if (i == 0) o.Add(new Spr(KillCap, x, y, unit * 0.34f * thick, unit * 0.28f * thick, t * 30f + k * 70f, Math.Min(1f, ext * 5f)));   // poça de gosma onde brota da pedra
+                    px0 = x; py0 = y; tipX = x; tipY = y;
                 }
-                // Ponta: garra que agarra; na volta, bolo de gosma com brilho verde.
+                // Filetes finos que saem perto da ponta e se enroscam no alvo (mais fortes quando agarra).
+                float fil = (back ? Math.Max(0f, 1f - (q - 0.50f) / 0.15f) : grip) * Math.Min(1f, ext * 3f);
+                if (fil > 0.02f)
+                    for (int b = 0; b < 3; b++)
+                    {
+                        float sgn = b == 1 ? 0f : (b == 0 ? -1f : 1f);
+                        float bx = tipX, by = tipY;
+                        for (int i = 1; i <= 5; i++)
+                        {
+                            float a2 = i / 5f;
+                            float curl = sgn * a2 * a2 * 2.2f + MathF.Sin(t * 6f + b * 2f + a2 * 5f) * 0.35f;
+                            float cx = tipX + ((fx - tipX) * 0.25f + tnx * sgn * 0.5f * unit * MathF.Sin(a2 * MathF.PI)) * a2 * 1.6f;
+                            float cy = tipY + ((fy - tipY) * 0.25f + tny * sgn * 0.5f * unit * MathF.Sin(a2 * MathF.PI)) * a2 * 1.6f;
+                            cx += MathF.Cos(curl * 3f + t * 4f) * unit * 0.08f * a2; cy += MathF.Sin(curl * 3f + t * 4f) * unit * 0.08f * a2;
+                            Seg(KillGrabHi, bx, by, cx, cy, unit * (0.075f - 0.05f * a2), fil);
+                            bx = cx; by = cy;
+                        }
+                    }
+                // Na volta: a essência arrancada vem presa na ponta, com um fio de gosma esticando até o alvo.
                 if (back && GooBlob >= 0)
                 {
-                    float bs = unit * 0.34f;
-                    o.Add(new Spr(GooBlob, tipX, tipY, bs, bs * 1.2f, t * 90f + k * 60f, 1f));
-                    if (Halo >= 0) o.Add(new Spr(Halo, tipX, tipY, bs * 1.8f, bs * 1.8f, 0, 0.5f));
+                    float bs = unit * (0.40f + 0.06f * MathF.Sin(t * 9f + k));
+                    o.Add(new Spr(GooBlob, tipX, tipY, bs * 1.1f, bs * 1.25f, t * 70f + k * 60f, 1f));
+                    if (Halo >= 0) o.Add(new Spr(Halo, tipX, tipY, bs * 2.0f, bs * 2.0f, 0, 0.45f));
+                    float str = Math.Max(0f, 1f - (q - 0.50f) / 0.18f);
+                    if (str > 0f)
+                    {
+                        float sx = tipX, sy = tipY;
+                        for (int i = 1; i <= 5; i++)
+                        {
+                            float a2 = i / 5f, sag = MathF.Sin(a2 * MathF.PI) * unit * 0.25f * (1f - str);
+                            float cx = tipX + (fx - tipX) * a2 + nx * sag, cy = tipY + (fy - tipY) * a2 - unit * 0.1f * MathF.Sin(a2 * MathF.PI) + ny * sag;
+                            Seg(KillGrabHi, sx, sy, cx, cy, unit * (0.06f + 0.05f * MathF.Abs(a2 - 0.5f)) * str, str);
+                            sx = cx; sy = cy;
+                        }
+                    }
                 }
             }
-            // Agarrou: o alvo é apertado (anel de gosma em volta e respingos verdes).
-            float gp = (p - 0.30f) / 0.20f;
-            if (gp > 0f && gp < 1f)
+            // A essência sendo arrancada do alvo: pulsa e encolhe enquanto os tentáculos apertam.
+            q = qAll;
+            float ep = Math.Clamp((q - 0.30f) / 0.40f, 0f, 1f);
+            if (ep > 0f && ep < 1f && GooBlob >= 0)
             {
-                for (int k = 0; k < 10; k++)
-                {
-                    float an = k / 10f * MathF.Tau + gp * 3f, rr = unit * (0.55f - 0.3f * gp);
-                    o.Add(new Spr(KillCap, fx + MathF.Cos(an) * rr, fy + MathF.Sin(an) * rr, unit * 0.14f, unit * 0.18f, 0, 1f - gp * 0.5f));
-                }
-                if (Halo >= 0) o.Add(new Spr(Halo, fx, fy, unit * 1.3f, unit * 1.3f, 0, (1f - gp) * 0.6f));
+                float es = unit * (0.55f - 0.35f * ep) * (1f + 0.12f * MathF.Sin(t * 14f));
+                o.Add(new Spr(GooBlob, fx, fy, es, es * 1.15f, t * 40f, 1f - ep * 0.6f));
+                if (Halo >= 0) o.Add(new Spr(Halo, fx, fy, unit * 1.4f, unit * 1.4f, 0, (1f - ep) * 0.55f));
             }
             return;
         }
-        if (Kind == GemArt.Luz && LuzKillMode != 0 && KillStreak >= 0)
-        {
-            int fr = (int)(t * 20f);
-            float ang = MathF.Atan2(dy, dx) * 180f / MathF.PI - 90f;
-            switch (LuzKillMode)
-            {
-                case 1:
-                {
-                    // Feixe: um raio de luz liga o alvo à joia; um pulso de luz corre por ele e o feixe some.
-                    float grow = Math.Clamp(p / 0.15f, 0f, 1f), fade = p < 0.75f ? 1f : Math.Max(0f, 1f - (p - 0.75f) / 0.25f);
-                    float hx = fx + dx * grow, hy = fy + dy * grow;
-                    float w = unit * (0.35f + 0.1f * MathF.Sin(t * 30f)) * fade;
-                    float l = dist * grow;
-                    o.Add(new Spr(KillStreak, (fx + hx) * 0.5f, (fy + hy) * 0.5f, w * 2.2f, l, ang, fade));
-                    o.Add(new Spr(KillStreak2, (fx + hx) * 0.5f, (fy + hy) * 0.5f, w * 1.2f, l, ang, fade * 0.8f));
-                    float pp = Math.Clamp((p - 0.12f) / 0.55f, 0f, 1f);
-                    if (pp > 0f && pp < 1f)
-                    {
-                        float px = fx + dx * pp * pp, py = fy + dy * pp * pp;
-                        if (Halo >= 0) o.Add(new Spr(Halo, px, py, unit * 1.0f, unit * 1.0f, 0, 1f));
-                        if (HaloGem >= 0) o.Add(new Spr(HaloGem, px, py, unit * 0.35f, unit * 0.35f, t * 400f, 1f));
-                    }
-                    for (int k = 0; k < 10; k++)
-                    {
-                        float u = (Hash(k * 7 + fr / 3) + t * 0.5f) % 1f;
-                        if (Particle >= 0 && u < grow) o.Add(new Spr(Particle, fx + dx * u + nx * (Hash(k + fr) - 0.5f) * unit * 0.5f, fy + dy * u + ny * (Hash(k + fr) - 0.5f) * unit * 0.5f, unit * 0.18f, unit * 0.18f, 0, fade));
-                    }
-                    if (Halo >= 0 && p < 0.3f) o.Add(new Spr(Halo, fx, fy, unit * 1.3f, unit * 1.3f, 0, 1f - p / 0.3f));
-                    return;
-                }
-                case 2:
-                {
-                    // Cometas: diamantes de luz cruzando em arcos, cada um com uma cauda prismática.
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float side = (k - 2.5f) / 2.5f * (0.8f + 0.4f * Hash(k * 3));
-                        float q = (p - k * 0.05f) / KillArrive;
-                        if (q <= 0f || q >= 1.2f) continue;
-                        float qh = Math.Min(1f, q), qt = Math.Clamp(q - 0.22f, 0f, 1f);
-                        float lx = 0, ly = 0;
-                        for (int i = 0; i <= 10; i++)
-                        {
-                            float sq = qt + (qh - qt) * i / 10f;
-                            var (x, y) = Bez(fx, fy, dx, dy, nx, ny, sq, side * dist * 0.35f, 0f);
-                            if (i > 0)
-                            {
-                                float sx = x - lx, sy = y - ly, ln = MathF.Sqrt(sx * sx + sy * sy);
-                                float w = unit * 0.20f * (i / 10f);
-                                o.Add(new Spr((k & 1) == 0 ? KillStreak : KillStreak2, (x + lx) * 0.5f, (y + ly) * 0.5f, w * 2f, ln * 1.3f + w, MathF.Atan2(-sx, sy) * 180f / MathF.PI, Math.Min(1f, (1.2f - q) * 4f)));
-                            }
-                            lx = x; ly = y;
-                        }
-                        if (q < 1f && HaloGem >= 0) o.Add(new Spr(HaloGem, lx, ly, unit * 0.32f, unit * 0.32f, t * 300f + k * 50f, 1f));
-                        if (q < 1f && Particle >= 0) o.Add(new Spr(Particle, lx, ly, unit * 0.45f, unit * 0.45f, 0, 0.8f));
-                    }
-                    return;
-                }
-                case 3:
-                {
-                    // Penas de luz: soltam do alvo, flutuam balançando e são levadas até a joia.
-                    for (int k = 0; k < 12; k++)
-                    {
-                        float q = (p - k * 0.03f) / KillArrive;
-                        if (q <= 0f || q >= 1f) continue;
-                        float side = (Hash(k * 5) - 0.5f) * 2f;
-                        float sway = MathF.Sin(q * 9f + k) * unit * 0.35f * (1f - q);
-                        var (x, y) = Bez(fx, fy, dx, dy, nx, ny, q, side * dist * 0.30f, sway);
-                        float rot = 35f * MathF.Sin(q * 9f + k) + ang + 90f;
-                        float sz = unit * (0.34f + 0.12f * Hash(k)) * (1f - 0.4f * q);
-                        o.Add(new Spr(LightFeather, x, y, sz * 0.6f, sz * 1.4f, rot, Math.Min(1f, q * 6f) * (q > 0.9f ? (1f - q) / 0.1f : 1f)));
-                    }
-                    if (Halo >= 0 && p < 0.35f) o.Add(new Spr(Halo, fx, fy, unit * (0.8f + p * 2f), unit * (0.8f + p * 2f), 0, 1f - p / 0.35f));
-                    return;
-                }
-                case 4:
-                {
-                    // Runas sagradas vampíricas, douradas, em espiral até a joia.
-                    for (int k = 0; k < KillRunes.Length; k++)
-                    {
-                        float q = (p - k * 0.07f) / (KillArriveT - 0.55f);
-                        if (q <= 0f || q >= 1f) continue;
-                        float side = 0.6f + 0.6f * Hash(k * 5);
-                        var (x, y) = Bez(fx, fy, dx, dy, nx, ny, q, -side * dist * 0.38f, MathF.Sin(q * 9f + k) * unit * 0.08f);
-                        float sz = unit * 0.68f * (1f - 0.30f * q), a = Math.Min(1f, q * 5f) * (q > 0.92f ? (1f - q) / 0.08f : 1f);
-                        if (Halo >= 0) o.Add(new Spr(Halo, x, y, sz * 1.6f, sz * 1.6f, 0, a * 0.4f));
-                        o.Add(new Spr(KillRunes[k], x, y, sz, sz, 12f * MathF.Sin(t * 3f + k), a));
-                    }
-                    if (Halo >= 0 && p < 0.35f) o.Add(new Spr(Halo, fx, fy, unit * (0.8f + p * 2f), unit * (0.8f + p * 2f), 0, 1f - p / 0.35f));
-                    return;
-                }
-                case 5:
-                {
-                    // Auréola: um anel de luz sobe do alvo, voa e pousa sobre a joia como uma coroa.
-                    float A = KillArriveT;
-                    float rise = Math.Clamp(p / 0.25f, 0f, 1f);
-                    float q = Math.Clamp((p - 0.15f) / (A - 0.15f), 0f, 1f);
-                    float x, y;
-                    if (q <= 0f) { x = fx; y = fy + rise * unit * 0.9f; }
-                    else
-                    {
-                        float qe = q * q * (3f - 2f * q);
-                        float sx2 = fx, sy2 = fy + unit * 0.9f, ex = tx, ey = ty + unit * 0.75f;
-                        x = sx2 + (ex - sx2) * qe; y = sy2 + (ey - sy2) * qe + MathF.Sin(MathF.PI * qe) * dist * 0.25f;
-                    }
-                    float settle = Math.Clamp((p - A) / 0.5f, 0f, 1f);
-                    y -= settle * unit * 0.35f;
-                    float w = unit * (1.0f - 0.2f * settle), hgt = w * (0.32f + 0.08f * MathF.Sin(t * 6f));
-                    float a = Math.Min(1f, rise * 2f) * (1f - settle);
-                    if (Halo >= 0) o.Add(new Spr(Halo, x, y, w * 1.5f, w * 1.0f, 0, a * 0.6f));
-                    o.Add(new Spr(HaloRingTex, x, y, w, hgt, 8f * MathF.Sin(t * 3f), a));
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float u = (t * 1.3f + k / 6f) % 1f;
-                        if (Particle >= 0) o.Add(new Spr(Particle, x + (Hash(k) - 0.5f) * w, y - u * unit * 0.6f, unit * 0.14f, unit * 0.14f, 0, a * (1f - u)));
-                    }
-                    return;
-                }
-                case 6:
-                {
-                    // Morcegos de diamante: um bando sai do alvo batendo as asas e voa até a joia.
-                    float A = KillArriveT;
-                    for (int k = 0; k < 6; k++)
-                    {
-                        float q = (p - k * 0.05f) / (A - 0.25f);
-                        if (q <= 0f || q >= 1f) continue;
-                        float side = (k - 2.5f) / 2.5f;
-                        float bob = MathF.Sin(t * 14f + k * 1.7f) * unit * 0.10f;
-                        var (x, y) = Bez(fx, fy, dx, dy, nx, ny, q, side * dist * 0.30f, bob);
-                        int fi = (int)((t * 12f + k * 1.3f) % 4f); fi = fi == 3 ? 1 : fi;   // bate as asas (0-1-2-1)
-                        float sz = unit * (0.95f + 0.15f * Hash(k)) * (1f - 0.35f * q);
-                        float a = Math.Min(1f, q * 6f) * (q > 0.9f ? (1f - q) / 0.1f : 1f);
-                        if (Halo >= 0) o.Add(new Spr(Halo, x, y, sz * 1.1f, sz * 0.8f, 0, a * 0.35f));
-                        o.Add(new Spr(LightBat[fi + 1], x, y, sz, sz, -dx / dist * 10f, a));
-                    }
-                    if (Halo >= 0 && p < 0.3f) o.Add(new Spr(Halo, fx, fy, unit * 1.4f, unit * 1.4f, 0, 1f - p / 0.3f));
-                    return;
-                }
-                case 7:
-                {
-                    // Constelação: estrelas acendem em volta do alvo e se ligam por fios de luz; depois a
-                    // constelação inteira é puxada até a joia, se fechando.
-                    const int NS = 7;
-                    float A = KillArriveT;
-                    Span<float> sx3 = stackalloc float[NS], sy3 = stackalloc float[NS];
-                    float form = Math.Clamp(p / 0.35f, 0f, 1f);
-                    for (int k = 0; k < NS; k++)
-                    {
-                        float an = k / (float)NS * MathF.Tau + Hash(k * 3) * 0.6f, rr = unit * (0.6f + 0.7f * Hash(k * 11));
-                        float ox = MathF.Cos(an) * rr, oy = MathF.Sin(an) * rr * 0.8f;
-                        float q = Math.Clamp((p - 0.35f - k * 0.04f) / (A - 0.45f), 0f, 1f), qe = q * q * (3f - 2f * q);
-                        float bx = fx + ox * (1f - qe), by = fy + oy * (1f - qe);
-                        float side = (Hash(k * 5) - 0.5f) * 1.2f;
-                        float bend = 4f * qe * (1f - qe) * side * dist * 0.3f;
-                        sx3[k] = bx + (tx - fx) * qe + nx * bend; sy3[k] = by + (ty - fy) * qe + ny * bend;
-                    }
-                    float fade = p > A ? Math.Max(0f, 1f - (p - A) / 0.3f) : 1f;
-                    for (int k = 0; k < NS; k++)
-                    {
-                        int j = (k + 1) % NS, m = (k + 3) % NS;
-                        foreach (int b in new[] { j, m })
-                        {
-                            if (b == m && (k & 1) == 1) continue;
-                            float lx2 = sx3[b] - sx3[k], ly2 = sy3[b] - sy3[k], ln = MathF.Sqrt(lx2 * lx2 + ly2 * ly2) * form;
-                            if (ln < 1f) continue;
-                            float ex = sx3[k] + lx2 * form, ey = sy3[k] + ly2 * form;
-                            o.Add(new Spr((k & 1) == 0 ? KillStreak : KillStreak2, (sx3[k] + ex) * 0.5f, (sy3[k] + ey) * 0.5f, unit * 0.12f, ln, MathF.Atan2(-lx2, ly2) * 180f / MathF.PI, 0.75f * fade));
-                        }
-                    }
-                    for (int k = 0; k < NS; k++)
-                    {
-                        float tw = 0.75f + 0.25f * MathF.Sin(t * 9f + k * 2f);
-                        float a = Math.Clamp((p - k * 0.04f) / 0.1f, 0f, 1f) * fade;
-                        if (Particle >= 0) o.Add(new Spr(Particle, sx3[k], sy3[k], unit * 0.55f * tw, unit * 0.55f * tw, t * 40f, a));
-                        if (HaloGem >= 0) o.Add(new Spr(HaloGem, sx3[k], sy3[k], unit * 0.20f, unit * 0.20f, t * 120f, a));
-                    }
-                    return;
-                }
-            }
-        }
+        if (Kind == GemArt.Luz) { if (RibbonTex >= 0) ReverseNova(p, t, fx, fy, tx, ty, dx, dy, nx, ny, dist, unit, o); return; }   // Luz: supernova invertida
         if (KillStreak >= 0)
         {
             // Transfusão: fitas finas de sangue explodem do alvo abrindo em leque, fazem um arco largo
             // e chicoteiam até a joia, onde o sangue espirra em névoa e é absorvido.
+            bool blood = Kind == GemArt.Sangue;
+            if (blood) p /= BloodSlow;                                                // mais lento: dá para ver o sangue sendo drenado
             const int NR = 7;
             for (int r = 0; r < NR; r++)
             {
                 float side = (r - (NR - 1) * 0.5f) / ((NR - 1) * 0.5f);               // -1 .. 1
                 side = side * (0.75f + 0.35f * Hash(r * 13)) + (Hash(r * 7) - 0.5f) * 0.25f;
-                float delay = Hash(r * 5) * 0.08f;
+                float delay = Hash(r * 5) * (blood ? 0.16f : 0.08f);
                 float pr = p - delay;
-                float head = Math.Clamp(pr / 0.62f, 0f, 1f), tail = Math.Clamp((pr - 0.16f) / 0.62f, 0f, 1f);
+                float dur = blood ? 0.62f * (0.8f + 0.45f * Hash(r * 17)) : 0.62f;     // cada fita num ritmo
+                float head = Math.Clamp(pr / dur, 0f, 1f), tail = Math.Clamp((pr - (blood ? 0.24f : 0.16f)) / dur, 0f, 1f);
                 head = 1f - (1f - head) * (1f - head); tail = tail * tail * (3f - 2f * tail);
                 if (head <= 0.001f || tail >= 0.999f) continue;
                 // Bézier cúbica: sai do alvo para o lado (leque), faz o arco e entra na joia.
@@ -1236,12 +1261,35 @@ internal sealed class GemStyle
                     {
                         float taper = MathF.Pow(MathF.Max(0f, MathF.Sin(MathF.PI * u)), 0.6f);
                         float w = unit * (0.05f + 0.06f * Hash(r * 3)) * (0.35f + 0.65f * taper) * (1.2f - 0.4f * sp);
+                        // Fluxo irregular: bolsões grossos e trechos quase secos correndo pela fita.
+                        if (blood) w *= 0.45f + 2.2f * MathF.Pow(GemArt.SmoothNoise(sp * 5f - t * 2.6f + r * 3.1f, r + 50), 1.6f);
                         float sx = x - lx, sy = y - ly, len = MathF.Sqrt(sx * sx + sy * sy);
                         o.Add(new Spr(prism && (r & 1) == 1 && KillStreak2 >= 0 ? KillStreak2 : KillStreak, (x + lx) * 0.5f, (y + ly) * 0.5f, w * (prism ? 3.0f : 2.2f), len * 1.25f + w, MathF.Atan2(-sx, sy) * 180f / MathF.PI, Math.Min(1f, 0.35f + taper)));
                     }
                     lx = x; ly = y;
                 }
             }
+            // Gotas grossas (coágulos) escorrendo pelas fitas em velocidades diferentes.
+            if (blood && KillCap >= 0)
+                for (int r = 0; r < NR; r += 2)
+                {
+                    float side = (r - (NR - 1) * 0.5f) / ((NR - 1) * 0.5f);
+                    side = side * (0.75f + 0.35f * Hash(r * 13)) + (Hash(r * 7) - 0.5f) * 0.25f;
+                    float pr = p - Hash(r * 5) * 0.16f, dur = 0.62f * (0.8f + 0.45f * Hash(r * 17));
+                    float head = Math.Clamp(pr / dur, 0f, 1f), tail = Math.Clamp((pr - 0.24f) / dur, 0f, 1f);
+                    head = 1f - (1f - head) * (1f - head); tail = tail * tail * (3f - 2f * tail);
+                    if (head - tail < 0.05f) continue;
+                    float c1x = fx + nx * side * dist * 0.75f + dx * 0.10f, c1y = fy + ny * side * dist * 0.75f + dy * 0.10f;
+                    float c2x = tx + nx * side * dist * 0.22f - dx * 0.20f, c2y = ty + ny * side * dist * 0.22f - dy * 0.20f;
+                    for (int c = 0; c < 2; c++)
+                    {
+                        float sp = tail + (head - tail) * ((t * (0.7f + 0.5f * Hash(r * 3 + c)) + Hash(r * 9 + c)) % 1f), m = 1f - sp;
+                        float x = m * m * m * fx + 3 * m * m * sp * c1x + 3 * m * sp * sp * c2x + sp * sp * sp * tx;
+                        float y = m * m * m * fy + 3 * m * m * sp * c1y + 3 * m * sp * sp * c2y + sp * sp * sp * ty;
+                        float sz = unit * (0.10f + 0.07f * Hash(r * 5 + c));
+                        o.Add(new Spr(KillCap, x, y, sz, sz * 1.25f, t * 60f + r * 40f, 1f));
+                    }
+                }
             // Jorro no alvo (logo que as fitas saem).
             if (p < 0.35f)
             {
@@ -1321,11 +1369,16 @@ internal sealed class GemStyle
             if (p < 0.4f && Halo >= 0) o.Add(new Spr(Halo, fx, fy, unit * (0.8f + p * 2f), unit * (0.8f + p * 2f), 0, (1f - p / 0.4f) * 0.6f));
             return;
         }
+        if (Kind == GemArt.Caos && EnergyOrb && RibbonTex >= 0)
+        {
+            Spaghetti(p, t, fx, fy, tx, ty, dx, dy, nx, ny, dist, unit, o);
+            return;
+        }
         float arcK = (Kind == GemArt.Caos ? 0.38f : Kind == GemArt.Gelo ? 0.30f : 0.18f) * dist;
         int n = Kind == GemArt.Caos && KillRunes.Length > 0 ? KillRunes.Length : KillN;
         for (int k = 0; k < n; k++)
         {
-            float q = (p - k * (Kind == GemArt.Caos ? 0.06f : 0.035f)) / KillArrive;
+            float q = Kind == GemArt.Caos ? (p / ChaosSlow - Stagger(k)) / (KillArrive * Pace(k)) : (p - k * 0.035f) / KillArrive;
             if (q <= 0f || q >= 1f) continue;
             float side = (k % 2 == 0 ? 1f : -1f) * (0.4f + 0.6f * Hash(k * 7));
             if (Kind == GemArt.Caos) side = 0.6f + 0.6f * Hash(k * 5);   // espiral num sentido só, raios diferentes
@@ -1376,6 +1429,18 @@ internal sealed class GemStyle
                 if (FrostRing >= 0) o.Add(new Spr(FrostRing, 0, 0.05f, ring, ring, t * 30f, f));
                 if (IceCrack.Length > 0) o.Add(new Spr(IceCrack[((int)(t * 0.3f) % IceHits) * 3 + 2], 0, 0, 1, 1, 0, f));
                 break;
+            case GemArt.Caos when EnergyOrb && LensTex >= 0:
+            {
+                // A fita some no centro: o anel de luz pisca e uma onda de lente gravitacional se fecha no buraco
+                // (duas, defasadas), em vez de se abrir — tudo é puxado para dentro.
+                for (int k = 0; k < 2; k++)
+                {
+                    float qk = Math.Clamp((q - k * 0.2f) / 0.75f, 0f, 1f); if (qk <= 0f || qk >= 1f) continue;
+                    float sz = 2.4f - 1.9f * qk * qk;
+                    o.Add(new Spr(LensTex, gx, gy, sz, sz, k * 70f - qk * 120f, MathF.Sin(qk * MathF.PI) * (k == 0 ? 0.75f : 0.45f)));
+                }
+                break;
+            }
             case GemArt.Caos:
                 if (ChaosCrackNet >= 0) o.Add(new Spr(ChaosCrackNet, 0, 0, 1, 1, 0, f));
                 // As runas coletadas giram em volta da estrela, fechando o círculo, e somem nela.
@@ -1389,44 +1454,34 @@ internal sealed class GemStyle
                 if (StarCore >= 0 && q > 0.7f) { float fl = (q - 0.7f) / 0.3f; o.Add(new Spr(StarCore, gx, gy, 0.6f + 1.4f * fl, 0.6f + 1.4f * fl, t * 60f, 1f - fl)); }
                 if (Shock >= 0 && q > 0.75f) { float fl = (q - 0.75f) / 0.25f; o.Add(new Spr(Shock, gx, gy, 0.6f + 2f * fl, 0.6f + 2f * fl, 0, 1f - fl)); }
                 break;
+            case GemArt.Tempestade when EnergyOrb:
+            {
+                // O pulsar engole a carga: clarão no núcleo, e uma onda de choque limpa se abre (duas, defasadas).
+                if (GemCoreFrames.Length > 0) o.Add(new Spr(GemCoreFrames[(int)(t * 20f) % GemCoreFrames.Length], gx, gy, 1.2f + 1.2f * f, 1.2f + 1.2f * f, 0, f * f));
+                for (int k = 0; k < 2; k++)
+                {
+                    float qk = Math.Clamp((q - k * 0.18f) / 0.8f, 0f, 1f); if (qk <= 0f || qk >= 1f) continue;
+                    float sz = 1.0f + 1.4f * (1f - Sq(1f - qk));
+                    o.Add(new Spr(ERing, gx, gy, sz, sz, k * 90f + qk * 40f, Math.Min(1f, (1f - qk) * 1.4f) * (k == 0 ? 1f : 0.6f)));
+                }
+                break;
+            }
             case GemArt.Tempestade:
                 if (ERing >= 0) o.Add(new Spr(ERing, 0, 0.05f, ring, ring, t * 50f, f));
                 if (BoltCore >= 0) o.Add(new Spr(BoltCore, gx, gy, 1f, 1f, 0, f));
                 break;
-            case GemArt.Luz when LuzKillMode == 4 && KillRunes.Length > 0:
+            case GemArt.Luz:
             {
-                // As runas giram e entram na pedra (primeiro segundo); aí a joia pega fogo sagrado.
-                float qr = Math.Clamp(a / 1.0f, 0f, 1f), fr2 = 1f - qr;
-                for (int k = 0; k < KillRunes.Length && qr < 1f; k++)
+                // O buraco branco devolve o que engoliu: clarão no centro e dois anéis de luz se abrindo.
+                if (Halo >= 0) o.Add(new Spr(Halo, gx, gy, 1.2f + 1.4f * f, 1.2f + 1.4f * f, 0, f * f));
+                for (int k = 0; k < 2; k++)
                 {
-                    float an = k / (float)KillRunes.Length * MathF.Tau - t * (0.8f + 2.5f * qr);
-                    float r = 1.0f * (1f - qr * qr) + 0.08f, sz = 0.50f * (1f - 0.55f * qr);
-                    o.Add(new Spr(KillRunes[k], gx + MathF.Cos(an) * r, gy + MathF.Sin(an) * r, sz, sz, 0, Math.Min(1f, fr2 * 1.6f)));
+                    float qk = Math.Clamp((q - k * 0.18f) / 0.8f, 0f, 1f); if (qk <= 0f || qk >= 1f) continue;
+                    float sz = 0.6f + 2.4f * (1f - Sq(1f - qk));
+                    o.Add(new Spr(LensTex, gx, gy, sz, sz, k * 60f, (1f - qk) * (k == 0 ? 1f : 0.6f)));
                 }
-                HolyFireFront(a, t, gx, gy, o);
                 break;
             }
-            case GemArt.Luz:
-                // Plasma de luz envolvendo a pedra e sendo bebido por ela: clarão branco e borda arco-íris.
-                if (Halo >= 0) o.Add(new Spr(Halo, gx, gy, 1.5f + 0.8f * f, 1.5f + 0.8f * f, 0, f * 0.9f));
-                if (KillStreak >= 0 && q < 0.7f)
-                    for (int k = 0; k < 18; k++)
-                    {
-                        // Anel de luz prismática girando em volta da pedra e fechando nela.
-                        float an = k / 18f * MathF.Tau + q * 8f;
-                        float r = 0.55f * (1f - q / 0.7f) + 0.50f;
-                        o.Add(new Spr((k & 1) == 0 || KillStreak2 < 0 ? KillStreak : KillStreak2, gx + MathF.Cos(an) * r, gy + MathF.Sin(an) * r, 0.16f, r * 0.42f, an * 57.3f, 1f - q / 0.7f));
-                    }
-                if (LuzBeam >= 0 && q > 0.5f)
-                {
-                    float fl = (q - 0.5f) / 0.5f;
-                    for (int k = 0; k < 8; k++)
-                    {
-                        float ang = k * 45f + t * 30f, rad = (ang + 90f) * MathF.PI / 180f, len = 0.6f + 1.4f * fl;
-                        o.Add(new Spr(LuzBeam, gx + MathF.Cos(rad) * len * 0.5f, gy + MathF.Sin(rad) * len * 0.5f, 0.28f, len, ang, (1f - fl) * 0.8f));
-                    }
-                }
-                break;
         }
     }
 
@@ -1530,12 +1585,14 @@ internal sealed class GemStyle
             case 3: OrbitCrystals(e, t, cy, false, o); break;
             case 4: LightningWings(e, t, cy, o); break;
             case 5: TechWings(e, t, cy, o); OrbitCrystals(e, t, cy, false, o); break;
+            case 6: Binary(e, t, cy, false, o); break;
             default: TeslaCoils(e, t, cy, o); break;
         }
     }
 
     void StormLegendFront(float e, float t, float cy, List<Spr> o)
     {
+        if (StormLegend == 6) Binary(e, t, cy, true, o);
         if (StormLegend == 3 || StormLegend == 5) OrbitCrystals(e, t, cy, true, o);
         if (StormLegend == 5) WingStrikes(e, t, cy, o);
     }
@@ -1641,42 +1698,6 @@ internal sealed class GemStyle
         }
         r[8] = new V3(0.06f, -0.38f, 0f);
         return r;
-    }
-
-    /// <summary>Asa de morcego de metal: ossos dourados (cor do citrino), membrana de metal azul-escuro (cor do globo) com borda recortada, para-raios no polegar.</summary>
-    internal static float[] TechWing3D(int side, float open)
-    {
-        Gem3D.Mesh X(Gem3D.Mesh m, System.Numerics.Matrix4x4 M) { var r = new Gem3D.Mesh(); foreach (var v in m.V) r.V.Add(V3.Transform(v, M)); foreach (var f in m.F) r.F.Add(f); return r; }
-        var b = BatWingBones(open);
-        var mem = new Gem3D.Mesh();
-        void Tri(V3 a, V3 c, V3 d) { int i = mem.V.Count; mem.V.Add(a); mem.V.Add(c); mem.V.Add(d); mem.F.Add((i, i + 1, i + 2, 0)); }
-        // Membrana em gomos entre os dedos, cada gomo com a borda puxada para dentro (recorte de asa de morcego).
-        var chain = new List<V3> { b[4], b[5], b[6], b[7], b[8] };
-        var anchor = new List<V3> { b[2], b[2], b[2], b[1], b[0] };
-        for (int i = 0; i < chain.Count - 1; i++)
-        {
-            var A = chain[i]; var B = chain[i + 1];
-            var piv = i < 3 ? b[2] : V3.Lerp(b[1], b[0], 0.3f);
-            var mid = V3.Lerp((A + B) * 0.5f, piv, 0.22f) + new V3(0, 0, -0.03f);
-            Tri(piv, A, mid); Tri(piv, mid, B);
-            if (i == 3) { Tri(b[2], b[1], A); Tri(b[1], b[0], B); Tri(b[1], B, A); }
-        }
-        Tri(b[2], b[4], b[3]);   // pedaço entre o polegar e o primeiro dedo
-        var bones = new List<(Gem3D.Mesh, V3, float)>();
-        bones.Add((Gem3D.Tube(new List<V3> { b[0], b[1], b[2] }, u => 0.040f - 0.012f * u, 10), V3.Zero, 1f));
-        for (int f = 0; f < 4; f++) bones.Add((Gem3D.Tube(new List<V3> { b[2], b[4 + f] }, u => 0.024f * (1f - 0.7f * u), 8), V3.Zero, 1f));
-        for (int k = 0; k < 3; k++) bones.Add((Gem3D.Ellipsoid(new V3(0.05f, 0.05f, 0.05f), 12, 8), b[k], 1f));
-        // Polegar: garra que é o para-raios.
-        bones.Add((Gem3D.Tube(new List<V3> { b[2], b[3] }, u => 0.022f * (1f - 0.8f * u), 8), V3.Zero, 1f));
-        bones.Add((Gem3D.Ellipsoid(new V3(0.032f, 0.032f, 0.032f), 10, 6), b[3], 1f));
-        var turn = System.Numerics.Matrix4x4.CreateRotationY(0.30f) * System.Numerics.Matrix4x4.CreateScale(side, 1f, 1f);
-        var gold = new Gem3D.GemMat { Base = new V3(1.0f, 0.74f, 0.22f), Metal = true, Edges = false };
-        var blue = new Gem3D.GemMat { Base = new V3(0.22f, 0.30f, 0.72f), Metal = true, Edges = false };
-        const float fit = 0.5f;
-        var M = Gem3D.Render(X(mem, turn), 0f, 0f, 256, blue, fit);
-        // Veias de energia acesas na membrana (linhas do pulso para a borda).
-        var B2 = Gem3D.Render(X(Gem3D.Merge(bones.ToArray()), turn), 0f, 0f, 256, gold, fit);
-        return Gem3D.Over(M, B2);
     }
 
     /// <summary>Ponta do para-raios (k = 3 polegar, 4 primeiro dedo) no mundo, relativa ao ombro.</summary>
@@ -2529,7 +2550,8 @@ internal sealed class GemStyle
         float dx = x1 - x0, dy = y1 - y0, len = MathF.Sqrt(dx * dx + dy * dy);
         if (len < 0.01f || a <= 0f) return;
         float ang = MathF.Atan2(dy, dx) * 180f / MathF.PI - 90f;
-        o.Add(new Spr(Lightning[frame % Lightning.Length], (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, w, len, ang, a));
+        // O relâmpago HQ tem o ziguezague dentro da textura: largura maior para ele aparecer (não vira um traço reto).
+        o.Add(new Spr(Lightning[frame % Lightning.Length], (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, Math.Max(w * 2f, len * 0.22f), len, ang, a));
     }
 
     /// <summary>
@@ -2845,10 +2867,9 @@ internal sealed class GemStyle
         switch (Kind)
         {
             case GemArt.Luz:
-                o.Add(new Spr(Halo, gx, gy, 2.4f * (1 + 0.07f * pulse), 2.4f * (1 + 0.07f * pulse), 0, e * (0.85f + 0.15f * pulse)));
-                o.Add(new Spr(A2, gx, gy, 2.0f, 2.0f, t * 9f, e * (0.55f + 0.15f * pulse)));      // anel prismático
-                o.Add(new Spr(A1, gx, gy, 2.8f, 2.8f, -t * 10f, e * (0.85f - 0.15f * pulse)));    // raios com bordas de arco-íris
-                o.Add(new Spr(A1, gx, gy, 2.3f, 2.3f, t * 6f + 15f, e * 0.45f));
+                // Buraco branco: halo curto e os raios bem mais fracos (o disco é transparente e a aura lavava tudo).
+                o.Add(new Spr(Halo, gx, gy, 2.0f * (1 + 0.07f * pulse), 2.0f * (1 + 0.07f * pulse), 0, e * (0.40f + 0.10f * pulse)));
+                o.Add(new Spr(A1, gx, gy, 2.8f, 2.8f, -t * 10f, e * 0.30f));
                 break;
 
             case GemArt.Sangue:
@@ -2974,13 +2995,14 @@ internal sealed class GemStyle
             case GemArt.Caos:
             {
                 var (ch, bu, _) = Combust(t, e);
-                o.Add(new Spr(Smoke, 0, cy + 0.15f, 2.7f, 2.7f, t * 4f, e * 0.9f));
-                o.Add(new Spr(Halo, 0, cy, 2.1f * (1f + 0.08f * ch), 2.1f * (1f + 0.08f * ch), 0, e * (0.45f + 0.35f * ch)));
+                float hk = EnergyOrb ? 0.35f : 1f;   // singularidade: halo e fumaça atrás apareciam pelo disco e lavavam tudo
+                if (!EnergyOrb) o.Add(new Spr(Smoke, 0, cy + 0.15f, 2.7f, 2.7f, t * 4f, e * 0.9f));
+                o.Add(new Spr(Halo, 0, cy, 2.1f * (1f + 0.08f * ch), 2.1f * (1f + 0.08f * ch), 0, e * (0.45f + 0.35f * ch) * hk));
                 if (bu >= 0f)
                 {
                     float sz = 1.0f + 2.0f * MathF.Sqrt(bu);
                     o.Add(new Spr(Shock, 0, cy, sz, sz, 0, e * (1f - bu)));
-                    o.Add(new Spr(Halo, 0, cy, 2.6f, 2.6f, 0, e * 0.8f * (1f - bu)));
+                    o.Add(new Spr(Halo, 0, cy, 2.6f, 2.6f, 0, e * 0.8f * (1f - bu) * hk));
                 }
                 float u = t * 7f;
                 int i = (int)MathF.Floor(u) % 3;
@@ -2988,6 +3010,7 @@ internal sealed class GemStyle
                 int[] fire = { A1, A2, A3 };
                 float fl = 1f + 0.03f * MathF.Sin(t * 13f);
                 float fs = 2.1f + 0.4f * ch;
+                if (EnergyOrb) break;   // singularidade: o fogo atrás aparecia pelo disco e lavava tudo
                 o.Add(new Spr(fire[i], 0, cy + 0.10f, fs, fs * fl, 0, e * (1f - f)));
                 o.Add(new Spr(fire[(i + 1) % 3], 0, cy + 0.10f, fs, fs * fl, 0, e * f));
                 break;
@@ -3011,7 +3034,9 @@ internal sealed class GemStyle
                         if (Hash(tk * 19 + j * 7) > 0.25f + 0.55f * sc) continue;
                         float a = Hash(tk * 23 + j) * MathF.Tau;
                         float r1 = 0.85f + 0.35f * Hash(tk * 5 + j);
-                        Strike(MathF.Cos(a) * 0.46f, MathF.Sin(a) * 0.46f, MathF.Cos(a + 0.25f) * r1 * 0.85f, MathF.Sin(a + 0.25f) * r1 * 0.85f, 0.13f, tk + j, e * 0.9f, o);
+                        float r0 = EnergyOrb ? 0.90f : 0.46f;   // esfera de energia: saem do anel
+                        if (EnergyOrb) r1 += 0.55f;
+                        Strike(MathF.Cos(a) * r0, MathF.Sin(a) * r0, MathF.Cos(a + 0.25f) * r1 * 0.85f, MathF.Sin(a + 0.25f) * r1 * 0.85f, 0.13f, tk + j, e * 0.9f, o);
                     }
                 }
                 break;
@@ -3220,286 +3245,9 @@ internal static class GemArt
     public const int Gelo = 0, Caos = 1, Tempestade = 2, Corrompida = 3, Luz = 4, Sangue = 5;
     const int S = 128, P = 48;
 
-    public static GemStyle Build(int kind)
-    {
-        var g = new GemStyle(kind);
-        switch (kind)
+    /// <summary>Explosão de V Blood: anel de choque, raios e núcleo na cor do elemento.</summary>
+    static void VbTex(GemStyle g, int kind)
         {
-            case Luz:
-                // Branco perolado com toque dourado; luz branca que se abre em arco-íris (prisma).
-                Base(g, 0xB9B4C8, 0xFFFFFF, 0x8C7E5A, Sun, 0xD8B266, 0xFFFDF2, 0x8A6A2A, 0x3A3020, energy: 0xFFF4D6);
-                g.Halo = g.Add(S, Halo(0xFFFFFF, 0xFFE9C0));
-                g.A1 = g.Add(S, PrismBeams());
-                g.A2 = g.Add(S, PrismRing());
-                g.Particle = g.Add(64, GlintTex());
-                g.M1 = g.Add(S, Rosette());
-                g.M2 = g.Add(S, Aureola());
-                g.M3 = g.Add(256, PrismScene());
-                g.M4 = g.Add(256, Mandala());
-                g.M5 = g.Add(64, LightOrb());
-                g.M6 = g.Add(S, CometTail());
-                g.M7 = g.Add(256, Corona());
-                break;
-
-            case Sangue:
-                // Vermelho-escuro, cristal de sangue em aglomerado, pedra com veios brilhando (inspirado na arena do Styx).
-                // Bola vermelho-escura com poder obscuro girando dentro; gota de rubi acorrentada.
-                Base(g, 0x10010A, 0x420612, 0x060004, Drop, 0x420010, 0xF02842, 0x16000A, 0x120004, energy: 0xFF2A44, gemWhite: 0.4f);
-                g.InnerA = g.Add(S, InnerPower(2.3f));
-                g.InnerB = g.Add(S, InnerPower(7.9f));
-                g.LinkFace = g.Add(64, ChainLink(true));
-                g.LinkEdge = g.Add(64, ChainLink(false));
-                g.Collar = g.Add(256, VampireCollar());
-                g.BatFrames = new[] { g.Add(64, BatPose(0.55f)), g.Add(64, BatPose(0f)), g.Add(64, BatPose(-0.5f)) };
-                // Gota de vidro rubi com sangue líquido dentro (em vez das facetas).
-                g.Gem = g.Add(S, GlassDrop(false));
-                g.Gem2 = g.Add(S, GlassDrop(true));
-                if (Mode3D)
-                {
-                    // Estilo 3D: rubi lapidado em corte pera (gota).
-                    var mesh = Gem3D.Cut(Gem3D.Pear(32), table: 0.62f, crown: 0.30f, depth: 0.7f, convex: true);
-                    var mat = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.62f, 0.03f, 0.09f), Deep = new System.Numerics.Vector3(0.26f, 0.01f, 0.04f), Sparkle = 0.4f };
-                    g.GemFrames = new int[24];
-                    for (int i = 0; i < 24; i++) g.GemFrames[i] = g.Add(S, Gem3D.Render(mesh, (i / 23f - 0.5f) * 0.9f, -0.08f, S, mat, 1f));
-                    // Elos de ouro 3D (de frente e de lado).
-                    var gold = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.98f, 0.70f, 0.26f), Metal = true, Edges = false };
-                    var link = Gem3D.Link(0.30f, 0.36f, 0.19f);
-                    g.Tex[g.LinkFace] = Gem3D.Render(link, 0f, 0.30f, 64, gold, 1.0f);
-                    g.Tex[g.LinkEdge] = Gem3D.Render(link, 0f, MathF.PI / 2f - 0.15f, 64, gold, 1.0f);
-                    g.LinkVariants = new[] { g.LinkEdge, g.Add(64, Gem3D.Render(link, 0.22f, MathF.PI / 2f - 0.35f, 64, gold, 1.0f)), g.Add(64, Gem3D.Render(link, -0.22f, MathF.PI / 2f + 0.05f, 64, gold, 1.0f)) };
-                    g.ShadowDot = g.Add(32, Paint(32, (x, y) => { float r = Len(x, y); float a = Clamp01(1f - r); return (0f, 0f, 0f, a * a * 0.9f); }));
-                    var iron = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.40f, 0.38f, 0.40f), Metal = true, Edges = false };
-                    g.ChainAnchor = g.Add(64, Gem3D.Render(Gem3D.EyeBolt(), 0f, 0.35f, 64, iron, 1.0f));
-                    // Elo em brasa (por cima quando a corrente está no limite): mesmo elo, metal incandescente.
-                    var hot = new Gem3D.GemMat { Base = new System.Numerics.Vector3(1.6f, 0.45f, 0.18f), Metal = true, Edges = false };
-                    g.HotFace = g.Add(64, Gem3D.Render(link, 0f, 0.25f, 64, hot, 1.0f));
-                    g.HotEdge = g.Add(64, Gem3D.Render(link, 0f, MathF.PI / 2f - 0.12f, 64, hot, 1.0f));
-                }
-                g.Liquid = new int[9];
-                for (int i = 0; i < 9; i++) g.Liquid[i] = g.Add(S, LiquidTex((i - 4) * GemStyle.LiquidStep));
-                g.GlassTop = g.Add(S, GlassShine());
-                if (g.HotFace < 0) { g.HotFace = g.Add(64, ChainHot(true)); g.HotEdge = g.Add(64, ChainHot(false)); }
-                g.Spark = g.Add(32, SparkTex());
-                g.VeinA = g.Add(S, HoleVeins(Drop, false));
-                g.VeinB = g.Add(S, HoleVeins(Drop, true));
-                g.Eyes = g.Add(128, EyesTex());
-                g.Halo = g.Add(S, Halo(0xFF2A40, 0x3A0008));
-                g.A1 = g.Add(S, Darkness());
-                g.A2 = g.Add(S, RedRing());
-                g.A3 = g.Add(64, BatOrb());
-                g.Particle = g.Add(P, Small(P, Drop, 0x8A0010, 0xFF4A5A, 0x2A0004));
-                g.M1 = g.Add(256, Horns());
-                g.M2 = g.Add(64, Bat());
-                break;
-
-            case Gelo:
-                if (GemStyle.GeloMode == 6)
-                {
-                    // Vampiro clássico dormindo, de braços cruzados, preso num bloco de gelo cristalino.
-                    Base(g, 0x2F7FC0, 0x8FD0F8, 0x1A4F80, IceBlockShape, 0x6FB4E8, 0xE8F8FF, 0x1E5A94, 0x0F3A68, energy: 0xA8F0FF);
-                    g.Tex[g.Gem] = FrozenVampire(false);
-                    g.Tex[g.Gem2] = FrozenVampire(true);
-                    g.IceGlowA = g.Add(S, VampEyesTex());
-                    g.IceGlowB = g.Add(S, FrostCoatTex(IceBlockShape));
-                    g.BlockCracks = new int[3];
-                    for (int i = 0; i < 3; i++) g.BlockCracks[i] = g.Add(S, IceBlockCracks(i));
-                    g.IceShell = g.Add(S, IceShellTex());
-                    g.Flake = g.Add(64, FlakeTex());
-                    g.Mist = g.Add(S, MistTex());
-                    g.FrostRing = g.Add(S, FrostRingTex());
-                    g.AuroraA = g.Add(256, IceBatWing(-1f));     // asa esquerda
-                    g.AuroraB = g.Add(256, IceBatWing(1f));      // asa direita
-                    g.VampSharp = g.Add(S, VampSharpTex());
-                    g.JawTop = g.Add(256, JawTex(true));
-                    g.JawBottom = g.Add(256, JawTex(false));
-                    g.InnerA = g.Add(S, InnerPower(2.9f, 0x3A7AC0, 0xBFE6FF, 0xFFFFFF));
-                    g.InnerB = g.Add(S, InnerPower(8.3f, 0x2A5A9A, 0x9AD0F8, 0xF0FAFF));
-                    g.Veins = g.Add(S, FrostRimTex());
-                    g.VeinA = g.Add(S, HoleVeins(IceBlockShape, false, 0x0A2A5A, 0x5AA0E0));
-                    g.VeinB = g.Add(S, HoleVeins(IceBlockShape, true, b0: 0xBFF0FF, b1: 0xFFFFFF));
-                    g.M1 = g.Add(S, Veil(4.2f));
-                    g.M2 = g.Add(S, Veil(17.9f));
-                    g.Halo = g.Add(S, Halo(0xCFF4FF, 0x3A90E0));
-                    g.Particle = g.Add(P, CrystalSmall(P, IceShard, 0x6FB4E8, 0xF2FBFF, 0x1E5A94));
-                    break;
-                }
-                if (GemStyle.GeloMode == 5)
-                {
-                    // Placa de gelo claro em forma de caixão, com uma runa vampírica entalhada que brilha em ciano.
-                    Base(g, 0x3A8AD0, 0xBFE6FF, 0x1E5A94, Coffin, 0x6FB4E8, 0xE8F8FF, 0x1E5A94, 0x0F3A68, energy: 0xA8F0FF);
-                    g.Tex[g.Gem] = RuneTablet(false);
-                    g.Tex[g.Gem2] = RuneTablet(true);
-                    g.IceGlowA = g.Add(S, GlyphTex(MainRune(), S, 0.014f, true, 0.35f));
-                    g.IceGlowB = g.Add(S, FrostCoatTex(Coffin));
-                    g.Glyphs = new int[12];
-                    for (int i = 0; i < 12; i++) g.Glyphs[i] = g.Add(64, GlyphTex(SmallRune(i), 64, 0.07f, true));
-                    g.RuneCircle = g.Add(256, RuneCircleTex());
-                    g.Flake = g.Add(64, FlakeTex());
-                    g.Mist = g.Add(S, MistTex());
-                    g.FrostRing = g.Add(S, FrostRingTex());
-                    g.M1 = g.Add(S, Veil(4.2f));
-                    g.M2 = g.Add(S, Veil(17.9f));
-                    g.Halo = g.Add(S, Halo(0xCFF4FF, 0x3A90E0));
-                    g.Particle = g.Add(P, CrystalSmall(P, IceShard, 0x6FB4E8, 0xF2FBFF, 0x1E5A94));
-                    break;
-                }
-                Base(g, 0x2F7FC0, 0x8FD0F8, 0x1A4F80, GemStyle.GeloMode == 1 ? HeartShape : IceStar, 0x0E2A52, 0x5FA8E6, 0x05132A, 0x0F2A48, energy: 0xA8E6FF);
-                // Cristal de gelo escuro: facetas claras/escuras por ponta, no lugar do cristal genérico.
-                // Gelo escuro verdadeiro com brilho azul-claro oscilando dentro.
-                if (GemStyle.GeloMode == 1)
-                {
-                    g.Tex[g.Gem] = HeartIceTex(false);
-                    g.Tex[g.Gem2] = HeartIceTex(true);
-                }
-                else
-                {
-                    g.Tex[g.Gem] = TrueIceTex(false);
-                    g.Tex[g.Gem2] = TrueIceTex(true);
-                }
-                Sd gs = GemStyle.GeloMode == 1 ? HeartShape : IceStar;
-                g.Tex[g.Ball] = BallTex(0x041838, 0x1C4C8E, 0x020C22);
-                g.IceGlowA = g.Add(S, IceGlow(1.7f, gs));
-                g.IceGlowB = g.Add(S, IceGlow(6.3f, gs));
-                g.FrostCoat = g.Add(S, FrostCoatTex(gs));
-                if (GemStyle.GeloMode == 1)
-                {
-                    g.LakeCracks = new int[4];
-                    for (int i = 0; i < 4; i++) g.LakeCracks[i] = g.Add(S, LakeCrackTex(i));
-                    g.Armor = g.Add(256, ArmorTex());
-                }
-                if (GemStyle.GeloMode == 3)
-                {
-                    g.StormA = g.Add(S, StormTex(2.1f, 3.2f));
-                    g.StormB = g.Add(S, StormTex(7.7f, 4.4f));
-                    g.Wind = g.Add(S, WindTex());
-                    g.Blade = g.Add(64, BladeTex());
-                    g.Tornado = new[] { g.Add(64, SwirlRing(0f)), g.Add(64, SwirlRing(2.1f)), g.Add(64, SwirlRing(4.2f)) };
-                }
-                if (GemStyle.GeloMode == 4)
-                {
-                    g.Block = g.Add(S, BlockTex(0.88f));
-                    g.BlockFrost = g.Add(S, BlockFrostTex(0.88f));
-                    g.BlockCracks = new int[4];
-                    for (int i = 0; i < 4; i++) g.BlockCracks[i] = g.Add(S, BlockCrackTex(i, 0.88f));
-                }
-                g.IceSpike = g.Add(64, IceSpikeTex());
-                g.SnowDot = g.Add(32, SnowDotTex());
-                g.IceShell = g.Add(S, IceShellTex());
-                g.Flake = g.Add(64, FlakeTex());
-                g.Mist = g.Add(S, MistTex());
-                g.FrostRing = g.Add(S, FrostRingTex());
-                g.Glacier = g.Add(256, GlacierTex());
-                g.AuroraA = g.Add(S, AuroraTex(1.3f));
-                g.AuroraB = g.Add(S, AuroraTex(5.1f));
-
-                g.Halo = g.Add(S, Halo(0xBFEFFF, 0x2A78D0));
-                g.A1 = g.Add(S, Frost());
-                g.Particle = g.Add(P, CrystalSmall(P, IceShard, 0x3A78B8, 0xE8F6FF, 0x0E2A52));
-                g.M1 = g.Add(S, Veil(4.2f));
-                g.M2 = g.Add(S, Veil(17.9f));
-                break;
-
-            case Corrompida:
-                // Bola da cor do líquido corrompido, com névoa venenosa girando dentro e veias na superfície.
-                Base(g, 0x4A0C7A, 0xB848F0, 0x1E0434, Eye, 0x3A0F5A, 0x6E2A9E, 0x16031F, 0x1A0430, EyeColor, energy: 0xB45CFF);
-                g.InnerA = g.Add(S, InnerPower(3.1f, 0x5A1490, 0xC060FF, 0xE8C8FF));
-                g.InnerB = g.Add(S, InnerPower(8.7f, 0x1E6A1A, 0x7CF04A, 0xD8FFB0));
-                g.Veins = g.Add(S, CorruptVeins());
-                // Olho vivo dentro de uma moldura de obsidiana.
-                g.Gem = g.Add(S, CrystalTex(EyeFrame, 0x14041E, 0x6A2E9E, 0x0A0210, null, white: 0.6f));
-                g.Gem2 = g.Add(S, CrystalTex(EyeFrame, 0x14041E, 0x7A3AB8, 0x0A0210, null, facets: 12f, polished: true, white: 0.7f));
-                g.Sclera = g.Add(S, ScleraTex());
-                g.Iris = g.Add(128, IrisTex());
-                g.Pupil = g.Add(64, PupilTex());
-                g.Lids = new int[6];
-                for (int i = 0; i < 6; i++) g.Lids[i] = g.Add(S, LidTex(i / 5f));
-                g.MiniEye = g.Add(64, MiniEyeTex());
-                g.VeinA = g.Add(S, HoleVeins(Eye, false, 0x16041E, 0x5A1E8A));
-                g.VeinB = g.Add(S, HoleVeins(Eye, true, b0: 0x7CF04A, b1: 0xE0FFC0));
-                g.Venom = g.Add(P, Small(P, Drop, 0x2A8A1A, 0xB0FF6A, 0x0A2A04));
-                g.Halo = g.Add(S, Halo(0xC070FF, 0x3A0A60));
-                g.A1 = g.Add(S, Miasma(2.3f, 0x1A0428, 0x6A1EA8));
-                g.A2 = g.Add(S, Miasma(9.1f, 0x2A0A3A, 0x9A3AE0));
-                g.Particle = g.Add(P, Bubble());
-                g.M1 = g.Add(P, SnakeBody());
-                g.M2 = g.Add(64, SnakeHead());
-                g.M3 = g.Add(256, Ouroboros());
-                g.M4 = g.Add(S, Tendril(0.0f, 1f));
-                g.M5 = g.Add(S, Tendril(1.7f, -1f));
-                g.M6 = g.Add(S, Tendril(3.1f, 1f));
-                break;
-
-            case Tempestade:
-                // Raio dourado vivo sobre uma bola com bobina de cobre; bobinas de Tesla na Lendária.
-                Base(g, 0x0B1A4E, 0x3456C0, 0x050C28, Bolt, 0xE0A000, 0xFFF080, 0x6A3E00, 0x02081E, energy: 0x8AD8FF);
-                g.BoltCore = g.Add(S, BoltCoreTex());
-                g.EdgeSparks = new[] { g.Add(S, EdgeSparkTex(3)), g.Add(S, EdgeSparkTex(17)), g.Add(S, EdgeSparkTex(29)) };
-                g.Lightning = new[] { g.Add(128, LightningTex(5)), g.Add(128, LightningTex(13)), g.Add(128, LightningTex(21)), g.Add(128, LightningTex(34)) };
-                g.Tex[g.Ball] = PlasmaGlassTex();
-                g.Tex[g.Gem] = BoltCrystalTex(false);
-                g.Tex[g.Gem2] = BoltCrystalTex(true);
-                g.PlasmaCore = g.Add(S, InnerPower(3.3f, 0x3A3AD0, 0xA8B8FF, 0xFFFFFF));
-                g.Filaments = new[] { g.Add(64, FilamentTex(2)), g.Add(64, FilamentTex(9)), g.Add(64, FilamentTex(17)), g.Add(64, FilamentTex(26)) };
-                g.BoltVeins = new[] { g.Add(S, BoltVeinTex(4)), g.Add(S, BoltVeinTex(11)), g.Add(S, BoltVeinTex(23)) };
-                g.Tesla = g.Add(256, TeslaTex());
-                g.CoilRings = new[] { g.Add(256, CoilRingGlow(0)), g.Add(256, CoilRingGlow(1)), g.Add(256, CoilRingGlow(2)) };
-                g.ERing = g.Add(S, ElectricRingTex());
-                g.VeinA = g.Add(S, HoleVeins(Bolt, false, 0x06143A, 0x2A5AB0));
-                g.VeinB = g.Add(S, HoleVeins(Bolt, true, b0: 0x8AD8FF, b1: 0xFFFFFF));
-                g.Halo = g.Add(S, Halo(0xA8DCFF, 0x2040C0));
-                g.A1 = g.Add(S, Arcs(11)); g.A2 = g.Add(S, Arcs(23)); g.A3 = g.Add(S, Arcs(37)); g.A4 = g.Add(S, Arcs(53));
-                break;
-
-            case Caos:
-                // Caveira de obsidiana com chifres e mandíbula rugindo (inspirada no Talzur), bola de rocha vulcânica com lava roxa.
-                // Bola de energia rúnica presa por correntes de magia, sobre a bola roxa de caos.
-                Base(g, 0x2E0A58, 0x8A3AD8, 0x14022A, OrbShape, 0x7A2EC4, 0x9A38F0, 0x2E0A50, 0x0E0218, energy: 0xC060FF);
-                g.Tex[g.Gem] = RuneOrbTex(false);
-                g.Tex[g.Gem2] = RuneOrbTex(true);
-                g.OrbSwirlA = g.Add(S, OrbEnergy(1.3f));
-                g.OrbSwirlB = g.Add(S, OrbEnergy(7.1f));
-                g.Shine = Array.Empty<int>();                         // sem a faixa de brilho (deixava a esfera acinzentada)
-                g.OrbRune = g.Add(S, GlyphTex(ChaosRune(), S, 0.022f, true, 0.6f, 0xB050FF, 0xFFF0FF));
-                g.Plasma = g.Add(S, PlasmaTex());
-                g.Rift = g.Add(64, RiftTex());
-                g.ChaosCircle = g.Add(256, RuneCircleTex(0xA040FF, 0xF4E0FF));
-                g.LinkRune = g.Add(32, GlyphTex(SmallRune(3), 32, 0.10f, false, 0f, 0xE8C8FF, 0xFFFFFF));
-                g.OrbGlyphs = new int[6];
-                for (int i = 0; i < 6; i++) g.OrbGlyphs[i] = g.Add(64, GlyphTex(SmallRune(i * 2 + 1), 64, 0.075f, true, 0.7f, 0xB050FF, 0xFFF0FF));
-                g.MLinkFace = g.Add(64, MagicLink(true));
-                g.MLinkEdge = g.Add(64, MagicLink(false));
-                g.Veins = g.Add(S, ChaosSparksTex());
-                g.InnerA = g.Add(S, InnerPower(4.1f, 0x5A1090, 0xC060FF, 0xFFD8FF));
-                g.InnerB = g.Add(S, InnerPower(9.7f, 0x7A1060, 0xFF50C0, 0xFFD8F0));
-                g.VeinA = g.Add(S, HoleVeins(OrbShape, false, 0x2A0838, 0x8A2AD0));
-                g.VeinB = g.Add(S, HoleVeins(OrbShape, true, b0: 0xE070FF, b1: 0xFFD8FF));
-                g.Smoke = g.Add(S, Miasma(5.3f, 0x08020E, 0x2A0E40, 0x8A3AD0));
-                g.Mist = g.Add(64, PuffTex());
-                g.Shock = g.Add(S, ShockRingTex());
-                g.Halo = g.Add(S, Halo(0xC27CFF, 0x4A1080));
-                g.A1 = g.Add(S, Fire(1.3f)); g.A2 = g.Add(S, Fire(5.9f)); g.A3 = g.Add(S, Fire(12.4f));
-                g.Particle = g.Add(P, Ember());
-                break;
-        }
-        if (Mode3D && kind == Luz && LuzColor != "Diamante")
-        {
-            // A luz reluzida acompanha a cor da pedra: auras, raios, coroa e esferas tingidos.
-            var tc = LuzGem().c;
-            foreach (int id in new[] { g.Halo, g.A1, g.A2, g.Particle, g.M1, g.M2, g.M3, g.M4, g.M5, g.M6, g.M7, g.EnergyA, g.EnergyB })
-            {
-                if (id < 0) continue;
-                var px = g.Tex[id];
-                for (int q = 0; q < px.Length; q += 4)
-                {
-                    float lum = 0.3f * px[q] + 0.55f * px[q + 1] + 0.15f * px[q + 2];
-                    px[q] = Clamp01(px[q] * 0.2f + lum * tc.X * 0.95f);
-                    px[q + 1] = Clamp01(px[q + 1] * 0.2f + lum * tc.Y * 0.95f);
-                    px[q + 2] = Clamp01(px[q + 2] * 0.2f + lum * tc.Z * 0.95f);
-                }
-            }
-        }
-        {
-            // Explosão de V Blood: anel de choque, raios e núcleo na cor do elemento.
             var ec = energyOf(kind);
             if (kind == Luz) ec = (1f, 0.96f, 0.86f);
             g.VbRing = g.Add(S, Paint(S, (x, y) =>
@@ -3536,46 +3284,93 @@ internal static class GemArt
                 return (ec.r + (1f - ec.r) * w, ec.g + (1f - ec.g) * w, ec.b + (1f - ec.b) * w, f * f * f);
             }));
         }
+
+    public static GemStyle Build(int kind)
+    {
+        var g = new GemStyle(kind);
+        if (kind == Sangue || kind == Corrompida || kind == Gelo)
+        {
+            // Eclipse, planeta infestado e cristal: arte própria (Cosmic.cs), com cache em disco.
+            VbTex(g, kind);
+            g.Progress = g.Add(S, ProgressRing());
+            GemStyle.BuildCosmic(g, kind, S);
+            g.Scale = KindScale(kind);
+            g.MeasureExtents();
+            return g;
+        }
+        switch (kind)
+        {
+            case Luz:
+                // Branco perolado com toque dourado; luz branca que se abre em arco-íris (prisma).
+                Base(g, 0xB9B4C8, 0xFFFFFF, 0x8C7E5A, Sun, 0xD8B266, 0xFFFDF2, 0x8A6A2A, 0x3A3020, energy: 0xEEFFC0);
+                g.Halo = g.Add(S, Halo(0xF6FFD8, 0x7FE0A0));   // paleta da luz do jogo: amarelo-pálido → verde-água
+                g.A1 = g.Add(S, PrismBeams());
+                g.A2 = g.Add(S, PrismRing());
+                g.Particle = g.Add(64, GlintTex());
+                g.M1 = g.Add(S, Rosette());
+                g.M2 = g.Add(S, Aureola());
+                g.M3 = g.Add(256, PrismScene());
+                g.M4 = g.Add(256, Mandala());
+                g.M5 = g.Add(64, LightOrb());
+                g.M6 = g.Add(S, CometTail());
+                g.M7 = g.Add(256, Corona());
+                break;
+
+            case Tempestade:
+                // Raio dourado vivo sobre uma bola com bobina de cobre; bobinas de Tesla na Lendária.
+                Base(g, 0x0B1A4E, 0x3456C0, 0x050C28, Bolt, 0x6AB8FF, 0xF0FAFF, 0x1A3A8A, 0x02081E, energy: 0x8AD8FF);   // estilhaços azul-elétricos
+                g.Lightning = new int[8];   // relâmpago em alta qualidade (mesmo estilo dos arcos da esfera)
+                for (int i = 0; i < 8; i++) g.Lightning[i] = g.Add(256, Gem3D.HqLightning(256, i * 13 + 5));
+                g.VeinA = g.Add(S, HoleVeins(Bolt, false, 0x06143A, 0x2A5AB0));
+                g.VeinB = g.Add(S, HoleVeins(Bolt, true, b0: 0x8AD8FF, b1: 0xFFFFFF));
+                g.Halo = g.Add(S, Halo(0xA8DCFF, 0x2040C0));
+                break;
+
+            case Caos:
+                // Caveira de obsidiana com chifres e mandíbula rugindo (inspirada no Talzur), bola de rocha vulcânica com lava roxa.
+                // Bola de energia rúnica presa por correntes de magia, sobre a bola roxa de caos.
+                Base(g, 0x2E0A58, 0x8A3AD8, 0x14022A, OrbShape, 0x7A2EC4, 0x9A38F0, 0x2E0A50, 0x0E0218, energy: 0xC060FF);
+                g.Shine = Array.Empty<int>();
+                g.Veins = g.Add(S, ChaosSparksTex());
+                g.VeinA = g.Add(S, HoleVeins(OrbShape, false, 0x2A0838, 0x8A2AD0));
+                g.VeinB = g.Add(S, HoleVeins(OrbShape, true, b0: 0xE070FF, b1: 0xFFD8FF));
+                g.Shock = g.Add(S, ShockRingTex());
+                g.Halo = g.Add(S, Halo(0xC27CFF, 0x4A1080));
+                g.Particle = g.Add(P, Ember());
+                break;
+        }
+        if (Mode3D && kind == Luz && LuzColor != "Diamante")
+        {
+            // A luz reluzida acompanha a cor da pedra: auras, raios, coroa e esferas tingidos.
+            var tc = LuzGem().c;
+            foreach (int id in new[] { g.Halo, g.A1, g.A2, g.Particle, g.M1, g.M2, g.M3, g.M4, g.M5, g.M6, g.M7, g.EnergyA, g.EnergyB })
+            {
+                if (id < 0) continue;
+                var px = g.Tex[id];
+                for (int q = 0; q < px.Length; q += 4)
+                {
+                    float lum = 0.3f * px[q] + 0.55f * px[q + 1] + 0.15f * px[q + 2];
+                    px[q] = Clamp01(px[q] * 0.2f + lum * tc.X * 0.95f);
+                    px[q + 1] = Clamp01(px[q + 1] * 0.2f + lum * tc.Y * 0.95f);
+                    px[q + 2] = Clamp01(px[q + 2] * 0.2f + lum * tc.Z * 0.95f);
+                }
+            }
+        }
+        VbTex(g, kind);
         if (Mode3D)
         {
-            var rimC = new System.Numerics.Vector3(energyOf(kind).r, energyOf(kind).g, energyOf(kind).b);
-            for (int m = 0; m < 3; m++)
-            {
-                int idx = m == 0 ? g.RingBronze : m == 1 ? g.RingSilver : g.RingGold;
-                g.Tex[idx] = Gem3D.MetalRing(m, g.Size[idx], kind == Luz ? LuzGem().c : kind == Corrompida ? new System.Numerics.Vector3(0.25f, 0.85f, 0.30f) : kind == Gelo ? new System.Numerics.Vector3(0.45f, 0.75f, 1.0f) : kind == Tempestade ? new System.Numerics.Vector3(1.0f, 0.75f, 0.15f) : null);
-                // Corrompida: a gosma vai tomando o anel conforme evolui.
-                if (kind == Corrompida) g.Tex[idx] = Gem3D.Over(g.Tex[idx], Gem3D.GooRing(g.Size[idx], 0.12f + 0.09f * m, 4 + m));
-            }
-            if (kind == Corrompida) g.RingGoo = g.Add(g.Size[g.RingGold], Gem3D.GooRing(g.Size[g.RingGold], 0.30f, 9));
+            var rimC = new System.Numerics.Vector3(energyOf(kind).r, energyOf(kind).g, energyOf(kind).b);   // (sem o anel de metal em volta das joias)
             if (kind == Luz)
             {
-                // Pedra-da-lua bruta: branca leitosa com o brilho azulado flutuante (adulária).
-                g.Tex[g.Ball] = Gem3D.WhiteOpal(g.Size[g.Ball], 0.94f);
-                g.OpaqueBall = true;
-                // Opala viva: o jogo de cores anda devagar pela pedra (12 quadros misturados).
-                g.BallFrames = new int[12];
-                for (int i = 0; i < 12; i++) g.BallFrames[i] = g.Add(S, Gem3D.WhiteOpal(S, 0.94f, 5, i / 12f));
-                // O sol de sempre, agora em diamante: centro em corte rosa (cúpula facetada) e 8 raios
-                // lapidados girando em volta.
-                var (lc, lfire) = LuzGem();
+                // Buraco branco: centro ofuscante expelindo luz, disco em espiral para fora, erupções e faíscas.
+                g.Tex[g.Ball] = Gem3D.WhiteHole(g.Size[g.Ball], 0.94f, 0f);
+                g.OpaqueBall = true; g.EnergyOrb = true;
+                g.BallFrames = new int[24];
+                for (int i = 0; i < 24; i++) g.BallFrames[i] = g.Add(192, Gem3D.WhiteHole(192, 0.94f, i / 24f));
+                var (lc, lfire) = LuzGem();   // diamante do halo da Lendária
                 var dia = new Gem3D.GemMat { Base = lc, Deep = lc * 0.75f, Sparkle = 0.9f, Fire = lfire };
-                var round = new System.Numerics.Vector2[16];
-                for (int i = 0; i < 16; i++) { float a = i / 16f * MathF.Tau; round[i] = new System.Numerics.Vector2(MathF.Cos(a), MathF.Sin(a)) * 0.30f; }
-                var core = Gem3D.Rose(round, 0.20f, 3);
-                g.GemFrames = new int[24];
-                for (int i = 0; i < 24; i++) g.GemFrames[i] = g.Add(S, Gem3D.Render(core, (i / 23f - 0.5f) * 0.9f, -0.10f, S, dia, 1f));
-                g.RayFrames = new int[12];
-                for (int i = 0; i < 12; i++) g.RayFrames[i] = g.Add(S, Gem3D.Render(Gem3D.SunRays(8, i / 12f * MathF.Tau / 8f), 0f, -0.10f, S, dia, 1f));
-                // Encaixe redondo (o sol inteiro assenta nele, mesmo com os raios girando) e sombra redonda.
-                Func<float, float, float> sock = (x, y) => Sun(x / 1.05f, y / 1.05f) * 1.05f;   // encaixe no formato do sol (raios parados quando encaixado)
-                const float ldep = 0.07f;
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.Ball], sock, BatTex, BallR * 0.985f, ldep, 0.03f, g.Size[g.Ball], out var lfloor));
-                g.Tex[g.Shadow] = Paint(S, (x, y) => { float r = Len(x, y); float a = Clamp01((0.80f - r) / 0.30f); return (0f, 0f, 0f, a * 0.55f); });
-                var poolC = LuzColor == "Diamante" ? new System.Numerics.Vector3(1.6f, 1.5f, 1.3f) : LuzGem().c * 1.6f;   // energia do encaixe na cor da pedra
-                float lkf = BallR / (BallR - ldep);
-                var lpool = Gem3D.SocketPool((x, y) => sock(x * lkf, y * lkf), BatTex, poolC);
-                for (int i = 0; i < lfloor.Length; i++) lpool[i * 4 + 3] *= lfloor[i];
-                g.SocketPoolTex = g.Add(BatTex, lpool);
+                g.GemFrames = new int[] { g.Ball };   // mantém o caminho 3D (sem brilhos 2D); não é desenhada
+                g.RibbonTex = g.Add(64, Gem3D.ChaosRibbon(64, true)); g.LensTex = g.Add(256, Gem3D.LightRing(256));   // abate: supernova invertida
                 // Feixe de luz (clarão ao ativar) e diamante pequeno do halo da Lendária.
                 g.LuzBeam = g.Add(64, Paint(64, (x, y) => { float u = Clamp01((y + 1f) / 2f); float w = 0.05f + 0.25f * (1f - u); float a = MathF.Exp(-Sq(x / w)) * MathF.Sin(MathF.PI * u) * (1f - u * 0.6f); return (1f, 0.97f, 0.88f, Clamp01(a)); }));
                 var hround = new System.Numerics.Vector2[12];
@@ -3584,78 +3379,37 @@ internal static class GemArt
             }
             if (kind == Tempestade)
             {
-                // Raio de citrino lapidado (chanfro em dois degraus, mesa lisa), balançando devagar.
-                var bv = new[] { 0.08f, 0.86f, 0.46f, 0.86f, 0.14f, 0.16f, 0.42f, 0.16f, -0.28f, -0.86f, -0.04f, -0.08f, -0.32f, -0.08f };
-                var gird = new System.Numerics.Vector2[bv.Length / 2];
-                for (int i = 0; i < gird.Length; i++) gird[i] = new System.Numerics.Vector2(bv[2 * i], bv[2 * i + 1]);
-                var boltMesh = Gem3D.CutConcave(gird);
-                var citrine = new Gem3D.GemMat { Base = new System.Numerics.Vector3(1.0f, 0.70f, 0.14f), Deep = new System.Numerics.Vector3(0.55f, 0.28f, 0.02f), Sparkle = 0.8f };
-                g.GemFrames = new int[24];
-                for (int i = 0; i < 24; i++) g.GemFrames[i] = g.Add(S, Gem3D.Render(boltMesh, (i / 23f - 0.5f) * 0.9f, -0.08f, S, citrine, 1f));
-                // Globo de vidro de verdade por cima dos filamentos.
-                g.GlobeShell = g.Add(S, GlassOrb(0.94f, 0x2A4A9A, 0xE0F0FF, 0xA8D8FF));
-                g.OpaqueBall = true;   // o vidro já tem luz própria (sem o sombreado de esfera por cima)
-                // Encaixe no formato do raio, entalhado no vidro (seguindo a curva), com plasma no fundo.
-                Func<float, float, float> sock = (x, y) => Bolt(x / 1.04f, y / 1.04f) * 1.04f;
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.Ball], sock, BatTex, BallR * 0.985f, 0.07f, 0.03f, g.Size[g.Ball], out var tfloor));
-                float kf3 = BallR / (BallR - 0.07f);
-                var tpool = Gem3D.LiquidPool((x, y) => sock(x * kf3, y * kf3), BatTex, new System.Numerics.Vector3(0.55f, 0.85f, 1.2f), 0.04f);
-                for (int i = 0; i < tfloor.Length; i++) tpool[i * 4 + 3] *= tfloor[i];
-                g.SocketPoolTex = g.Add(BatTex, tpool);
+                // Bola de tempestade: nuvem carregada fervendo com clarões por dentro, e um núcleo que solta raios.
+                g.Tex[g.Ball] = Gem3D.StormOrb(g.Size[g.Ball], 0.94f, 0f);
+                g.OpaqueBall = true; g.EnergyOrb = true;
+                g.BallFrames = new int[24];
+                for (int i = 0; i < 24; i++) g.BallFrames[i] = g.Add(256, Gem3D.StormOrb(256, 0.94f, i / 24f));   // 256: a esfera aparece ampliada
+                g.CoreFrames = new int[12];
+                for (int i = 0; i < 12; i++) g.CoreFrames[i] = g.Add(256, Gem3D.StormCore(256, i));
+                g.GemCoreFrames = new int[16];
+                for (int i = 0; i < 16; i++) g.GemCoreFrames[i] = g.Add(192, Gem3D.StormGem(192, i, 16, 6));
+                g.GemFrames = new[] { g.Ball };   // mantém o caminho 3D (sem brilhos 2D); não é desenhada
+                // O globo de vidro não é desenhado, mas o índice guia a animação do abate e as descargas.
+                g.GlobeShell = g.Add(8, new float[8 * 8 * 4]);
                 g.VeinA = -1; g.VeinB = -1;
-                // Trincas elétricas no vidro onde o raio descarrega (3 pontos).
-                g.StormCrack = new int[3];
-                float[] hp = { -0.05f, 0.55f, 0.40f, 0.35f, -0.45f, 0.30f };
-                for (int i = 0; i < 3; i++)
-                    g.StormCrack[i] = g.Add(BatTex, Gem3D.GlowCracks(BatTex, 0.94f, hp[i * 2], hp[i * 2 + 1], 0.55f, 61 + i, false,
-                        new System.Numerics.Vector3(0.35f, 0.75f, 1.0f), new System.Numerics.Vector3(0.95f, 1.0f, 1.0f), 5.5f));
-                // Bobina de Tesla 3D: haste enrolada em fio de cobre, anéis de cobre e esfera prateada no topo.
-                g.Tesla3D = g.Add(256, TeslaCoil3D());
-                g.CoilRings = new[] { g.Add(256, TeslaCoil3D(0)), g.Add(256, TeslaCoil3D(1)), g.Add(256, TeslaCoil3D(2)) };
-                // Alternativas para a Lendária: pilar de pedra, nuvem 3D, cristal de citrino e runas acesas.
-                g.Pillar3D = g.Add(256, RunePillar3D());
-                g.PillarRunes = new int[4];
-                for (int i = 0; i < 4; i++) g.PillarRunes[i] = g.Add(64, GlyphTex(SmallRune(i * 3 + 2), 64, 0.08f, true, 0.8f, 0x3AA8FF, 0xF0FCFF));
-                g.Cloud3D = g.Add(256, StormCloud3D());
-                g.CloudFlash = g.Add(64, Paint(64, (x, y) => { float r = Len(x, y); float a = MathF.Exp(-r * r / 0.25f); var c = Mix(Rgb(0x6AB0FF), Rgb(0xF4FAFF), a); return (c.r, c.g, c.b, a); }));
-                // Asas mecânicas para-raios (5 aberturas, esquerda e direita).
-                g.WingL3 = new int[GemStyle.WPoses]; g.WingR3 = new int[GemStyle.WPoses];
-                for (int i = 0; i < GemStyle.WPoses; i++) { float op = i / (GemStyle.WPoses - 1f); g.WingL3[i] = g.Add(256, GemStyle.TechWing3D(-1, op)); g.WingR3[i] = g.Add(256, GemStyle.TechWing3D(1, op)); }
-                g.OrbitCrystal = g.Add(128, Gem3D.Render(Gem3D.CrystalPoint(0.32f, -0.80f, 0.45f, 0.95f), 0.4f, 0.15f, 128, citrine, 1f));
+                // Lendária: estrelas binárias (duas estrelinhas de plasma orbitando). Tesla3D só marca que há Lendária 3D.
+                g.Tesla3D = g.Add(8, new float[8 * 8 * 4]);
+                g.SatFrames = new int[8];
+                for (int i = 0; i < 8; i++) g.SatFrames[i] = g.Add(128, Gem3D.StormGem(128, i, 8, 3));
+                g.ERing = g.Add(256, Gem3D.StormShock(256, 1));
+                g.KillBeamTex = g.Add(256, Gem3D.KillBeam(256));
             }
             if (kind == Caos)
             {
-                // Charoíta bruta: pedra roxa com fibras em redemoinho (o caos já está na própria pedra).
-                g.Tex[g.Ball] = Gem3D.MineralStone(g.Size[g.Ball], 0.94f, rimC, 33,
-                    new System.Numerics.Vector3(0.20f, 0.07f, 0.32f), new System.Numerics.Vector3(0.60f, 0.36f, 0.82f), sheen: 0.5f,
-                    sheenCol: new System.Numerics.Vector3(0.85f, 0.55f, 1.0f), fleckAmt: 1.4f, ambient: 0.38f);
-                g.OpaqueBall = true;
+                // Singularidade: núcleo negro com disco de energia roxa girando e fiapos caindo em espiral.
+                g.Tex[g.Ball] = Gem3D.VoidOrb(g.Size[g.Ball], 0.94f, 0f);
+                g.OpaqueBall = true; g.EnergyOrb = true;
+                g.BallFrames = new int[24];
+                for (int i = 0; i < 24; i++) g.BallFrames[i] = g.Add(192, Gem3D.VoidOrb(192, 0.94f, i / 24f));
+                g.GemFrames = new[] { g.Ball };
+                g.RibbonTex = g.Add(64, Gem3D.ChaosRibbon(64));
+                g.LensTex = g.Add(256, Gem3D.ChaosLens(256));
                 g.Veins = -1; g.VeinA = -1; g.VeinB = -1;
-                // Orbe de vidro em volta da bola de energia: borda grossa refratando, reflexos de janela e um
-                // brilho curvo (a energia fica "dentro" do vidro).
-                // Joia: estrela de cristal com pontas facetadas saindo de um núcleo aceso, girando devagar.
-                var starMat = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.62f, 0.86f, 1.15f), Deep = new System.Numerics.Vector3(0.30f, 0.20f, 0.85f), Sparkle = 1.2f };
-                var star = StarMesh();
-                float[] star0 = Gem3D.Render(star, 0f, 0.25f, S, starMat, 1f);   // silhueta só para o encaixe
-                // Núcleo facetado girando (as pontas são desenhadas uma a uma, para cada uma poder esticar).
-                g.StarFrames = new int[32];
-                for (int i = 0; i < 32; i++)
-                {
-                    var px = Gem3D.Render(Gem3D.Octahedron(), i / 32f * MathF.Tau / 4f, 0.25f, S, starMat, 0.30f);
-                    PlasmaStar(px, S, i);
-                    g.StarFrames[i] = g.Add(S, px);
-                }
-                {
-                    var spk = Gem3D.Render(Gem3D.CrystalPoint(0.30f, -0.95f, 0.15f, 0.95f), 0.3f, 0f, 128, starMat, 1f);
-                    PlasmaStar(spk, 128, 3, true);
-                    g.SpikeTex = g.Add(128, spk);
-                }
-                g.SpikeDir = StarSpikes();
-                // Faíscas de plasma (riscos verticais em zigue-zague), fendas na pedra, pulso das correntes e Lendária.
-                g.ArcTex = new int[3];
-                for (int i = 0; i < 3; i++) g.ArcTex[i] = g.Add(64, ArcBolt(i));
-                g.ChaosCrackNet = g.Add(BatTex, Gem3D.GlowCracks(BatTex, 0.94f, 0f, 0f, 2f, 51, true,
-                    new System.Numerics.Vector3(0.62f, 0.18f, 1.0f), new System.Numerics.Vector3(0.96f, 0.80f, 1.0f), 3.6f, 0.65f));
                 g.ChainPulse = g.Add(32, Paint(32, (x, y) => { float r = Len(x, y); float c = MathF.Exp(-r * r / 0.05f), h = MathF.Exp(-r * r / 0.35f) * 0.6f; var col = Mix(Rgb(0x9A40FF), Rgb(0xF4E4FF), c); return (col.r, col.g, col.b, Clamp01(c + h)); }));
                 g.HoleTex = g.Add(S, BlackHoleTex());
                 g.DiskBack = new int[8];
@@ -3667,259 +3421,70 @@ internal static class GemArt
                     var col = Mix(Rgb(0x5A10A8), Rgb(0xC070FF), Clamp01(c * 1.2f));
                     return (col.r, col.g, col.b, Clamp01(c + h));
                 }));
-                // Sem a esfera: a joia base vira só um brilho roxo (a estrela fica por cima).
-                var purple = Paint(S, (x, y) => { float r = Len(x, y); float a = MathF.Exp(-r * r / 0.18f) * 0.55f; return (0.55f, 0.20f, 1.0f, a); });
-                g.Tex[g.Gem] = purple; g.Tex[g.Gem2] = purple;
-                g.ChaosStarSd = SdfFromAlpha(star0, S, 0.02f);
-                // Correntes mágicas de metal escuro com brilho roxo (elos 3D de frente e de lado).
-                var mlinkMat = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.62f, 0.40f, 0.85f), Metal = true, Edges = false };
-                var mlink = Gem3D.Link(0.30f, 0.36f, 0.17f);
-                g.Tex[g.MLinkFace] = Gem3D.Render(mlink, 0f, 0.30f, 64, mlinkMat, 1.0f);
-                g.Tex[g.MLinkEdge] = Gem3D.Render(mlink, 0f, MathF.PI / 2f - 0.15f, 64, mlinkMat, 1.0f);
-                // Encaixe redondo entalhado na pedra, com energia roxa no fundo.
-                Func<float, float, float> sock = (x, y) => MathF.Max(g.ChaosStarSd(x, y), Len(x, y) - 0.80f);   // encaixe em forma de estrela
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.Ball], sock, BatTex, BallR * 0.985f, 0.09f, 0.03f, g.Size[g.Ball], out var cfloor));
-                float kf2 = BallR / (BallR - 0.09f);
-                var cpool = Gem3D.LiquidPool((x, y) => sock(x * kf2, y * kf2), BatTex, new System.Numerics.Vector3(0.75f, 0.30f, 1.1f), 0.04f);
-                for (int i = 0; i < cfloor.Length; i++) cpool[i * 4 + 3] *= cfloor[i];
-                g.SocketPoolTex = g.Add(BatTex, cpool);
-            }
-            if (kind == Gelo)
-            {
-                // Pedra escura de basalto com cristais de geada faiscando.
-                // Pedra de gelo escuro, azul-marinho quase preto, com geada faiscando (a energia fica presa dentro dela).
-                g.Tex[g.Ball] = Gem3D.MineralStone(g.Size[g.Ball], 0.94f, rimC, 71,
-                    new System.Numerics.Vector3(0.04f, 0.09f, 0.20f), new System.Numerics.Vector3(0.14f, 0.28f, 0.48f), sheen: 0.55f,
-                    sheenCol: new System.Numerics.Vector3(0.55f, 0.85f, 1.0f), fleckAmt: 2.0f, ambient: 0.35f);
-                // Trincas acesas: rede de placas (como gelo trincado) abrindo em volta do ponto de impacto, 3 estágios.
-                g.IceHit = new float[GemStyle.IceHits * 2];
-                {
-                    var rnd = new Random(5);
-                    for (int h = 0; h < GemStyle.IceHits; h++)
-                    {
-                        float ang = h / (float)GemStyle.IceHits * MathF.Tau + (float)rnd.NextDouble() * 0.5f;
-                        float rad = 0.50f + 0.28f * (float)rnd.NextDouble();
-                        g.IceHit[h * 2] = MathF.Cos(ang) * rad; g.IceHit[h * 2 + 1] = MathF.Sin(ang) * rad;
-                    }
-                }
-                g.IceCrack = new int[GemStyle.IceHits * 3];
-                for (int h = 0; h < GemStyle.IceHits; h++)
-                    for (int st = 0; st < 3; st++)
-                        g.IceCrack[h * 3 + st] = g.Add(BatTex, Gem3D.GlowCracks(BatTex, 0.94f, g.IceHit[h * 2], g.IceHit[h * 2 + 1], 0.24f + 0.17f * st, 17 + h));
-                g.IceDormant = g.Add(BatTex, Gem3D.GlowCracks(BatTex, 0.94f, 0f, 0f, 2.0f, 91, dormant: true));
-                g.IceCore = g.Add(S, Gem3D.InnerGlow(S, 0.94f));
-                // Estalactites 3D (ponta para baixo) em 3 formatos, estilhaços em 4 ângulos e gota d'água.
-                var icMat = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.62f, 0.84f, 1.0f), Deep = new System.Numerics.Vector3(0.22f, 0.44f, 0.80f), Sparkle = 0.9f };
-                g.Icicle = new int[3];
-                for (int i = 0; i < 3; i++) { var px = Gem3D.Render(GemStyle.IcicleMesh(i), 0.35f + i * 0.4f, -0.1f, 128, icMat, 1f); IceClear(px, 0.8f); g.Icicle[i] = g.Add(128, px); }
-                g.IceShard = new int[4];
-                for (int i = 0; i < 4; i++) { var px = Gem3D.Render(Gem3D.CrystalPoint(0.32f, -0.9f, 0.1f, 0.95f), i * 0.8f, 0.4f + i * 0.3f, 64, icMat, 0.95f); IceClear(px, 0.8f); g.IceShard[i] = g.Add(64, px); }
-                var water = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.55f, 0.80f, 1.0f), Deep = new System.Numerics.Vector3(0.20f, 0.40f, 0.75f), Sparkle = 0.7f };
-                { var px = Gem3D.Render(DropMesh3D(), 0f, 0f, 64, water, 0.95f); IceClear(px, 0.7f); g.IceDrop = g.Add(64, px); }
-                g.OpaqueBall = true;
-                g.Veins = -1; g.IceGlowA = -1; g.VampInner = -1;
-                g.VeinA = -1; g.VeinB = -1;   // sem os raios do gelo clássico piscando com o coração
-                // Morcego de cristal: 12 estágios das asas, de fechadas (capa) a abertas.
-                var batIce = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.58f, 0.80f, 1.0f), Deep = new System.Numerics.Vector3(0.22f, 0.42f, 0.78f), Sparkle = 0.8f };
-                g.CBat = new int[12];
-                var batPx = new List<float[]>();
-                float[] flatOpen = null;
-                for (int i = 0; i < 12; i++)
-                {
-                    var px = Gem3D.Render(CrystalBat(i / 11f), 0f, -0.05f, BatTex, batIce, 1f);
-                    IceClear(px, 0.75f);
-                    g.CBat[i] = g.Add(BatTex, px);
-                    batPx.Add(px);
-                }
-                // Deitado sobre a pedra (asas abertas dobradas na curva da bola) e descolando dela ao ativar.
-                g.CBatBend = new int[4];
-                for (int i = 0; i < 4; i++)
-                {
-                    var px = Gem3D.Render(CrystalBat(1f, 1f - i / 4f), 0f, 0f, BatTex, batIce, 1f);
-                    IceClear(px, 0.75f);
-                    g.CBatBend[i] = g.Add(BatTex, px);
-                    batPx.Add(px);
-                }
-                // O contorno do encaixe é exatamente o do morcego deitado na pedra (já curvado): mesmo recorte das asas,
-                // dedos, orelhas e cabeça, para ele encaixar certinho.
-                var seated = Gem3D.Render(CrystalBat(1f, 1f), 0f, 0f, BatTex, batIce, 1f);
-                g.GemFrames = g.CBat;   // desliga os brilhos 2D da joia clássica
-                // Encaixe: o vulto do morcego de asas abertas entalhado na pedra, com gelo azul aceso no fundo.
-                var sockSd = SdfFromAlpha(seated, BatTex, 0.012f, false);
-                // Entalhe de verdade na pedra: fundo afundado, paredes com luz e sombra, mesma pedra da bola.
-                // O entalhe segue a curva da bola: fundo afundado ao longo da normal, paredes certas nas bordas.
-                const float depth = 0.08f;
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.Ball], sockSd, BatTex, BallR * 0.985f, depth, 0.03f, g.Size[g.Ball], out var floorMask));
-                // Gelo no fundo: o mesmo contorno encolhido na direção do centro (o fundo está mais "para dentro" da bola).
-                float kf = BallR / (BallR - depth);
-                var pool = Gem3D.LiquidPool((x, y) => sockSd(x * kf, y * kf), BatTex, new System.Numerics.Vector3(0.45f, 0.80f, 1.15f), 0.04f);
-                for (int i = 0; i < floorMask.Length; i++) pool[i * 4 + 3] *= floorMask[i];
-                g.SocketPoolTex = g.Add(BatTex, pool);
-                Gem3D.Fade(g.Tex[g.SocketPoolTex], 0.55f);   // gelo fino no fundo: deixa ver a pedra entalhada
-            }
-            if (kind == Corrompida)
-            {
-                // Ametista bruta: roxa, com manchas mais claras e cristais que cintilam.
-                g.Tex[g.Ball] = Gem3D.MineralStone(g.Size[g.Ball], 0.94f, rimC, 23,
-                    new System.Numerics.Vector3(0.44f, 0.18f, 0.60f), new System.Numerics.Vector3(0.74f, 0.46f, 0.92f), sheen: 0.12f,
-                    sheenCol: new System.Numerics.Vector3(0.5f, 1.0f, 0.4f), fleckAmt: 1.4f, ambient: 0.42f);
-                g.OpaqueBall = true;
-                // Gosma viva (simbionte): líquido preto escorrendo, fibras em relevo, reflexos roxo e verde.
-                var gooRim = new System.Numerics.Vector3(0.80f, 0.42f, 1.15f); var gooSheen = new System.Numerics.Vector3(0.35f, 0.95f, 0.30f);
-                g.BallFrames = new int[24]; g.BallGlow = new int[24];
-                for (int i = 0; i < 24; i++)
-                {
-                    // Junto de cada quadro sai a camada da luz verde do olho refletida na gosma.
-                    var glow = new float[S * S * 4];
-                    g.BallFrames[i] = g.Add(S, Gem3D.GooBall(S, 0.94f, i / 24f, gooRim, gooSheen, glowOut: glow,
-                        glowPos: new System.Numerics.Vector3(0f, 0.85f, 0.45f), glowCol: new System.Numerics.Vector3(0.45f, 1.0f, 0.30f)));
-                    g.BallGlow[i] = g.Add(S, glow);
-                }
-                // O branco do olho também é gosma correndo (esfera vista pela abertura amendoada).
-                g.EyeGoo = new int[24];
-                for (int i = 0; i < 24; i++) g.EyeGoo[i] = g.Add(S, Gem3D.GooBall(S, 0.80f, i / 24f, gooRim, gooSheen, 17, (x, y) => Eye(x / 0.82f, y / 0.82f) * 0.82f));
-                g.Veins = -1;
-                // Moldura do olho: obsidiana roxa lapidada em marquise (o olho fica no lugar da mesa).
-                var obs = new Gem3D.GemMat { Base = new System.Numerics.Vector3(0.10f, 0.05f, 0.15f), Deep = new System.Numerics.Vector3(0.02f, 0.01f, 0.04f), Sparkle = 0.35f };   // obsidiana quase preta, combinando com a gosma
-                var mq = Gem3D.Cut(Gem3D.OutlineFromSdf(Eye, 36), table: 0.30f, crown: 0.24f, depth: 0.6f, convex: true);
-                g.GemFrames = new int[24];
-                for (int i = 0; i < 24; i++) g.GemFrames[i] = g.Add(S, Gem3D.Render(mq, (i / 23f - 0.5f) * 0.9f, -0.10f, S, obs, 1f));
-                // Globo ocular e íris com volume.
-                // Globo ocular 3D: 9 x 3 direções de olhar, pupila redonda e em fenda.
-                g.EyeFrames = new int[2 * GemStyle.EyeNX * GemStyle.EyeNY];
-                for (int pu = 0; pu < 2; pu++)
-                for (int ix = 0; ix < GemStyle.EyeNX; ix++)
-                for (int iy = 0; iy < GemStyle.EyeNY; iy++)
-                    g.EyeFrames[pu * GemStyle.EyeNX * GemStyle.EyeNY + ix * GemStyle.EyeNY + iy] = g.Add(S, EyeBall3D((ix / (GemStyle.EyeNX - 1f) - 0.5f) * 0.44f, (iy / (GemStyle.EyeNY - 1f) - 0.5f) * 0.16f, pu, true));
-                for (int i = 0; i < g.Lids.Length; i++) g.Tex[g.Lids[i]] = LidTex(i / (g.Lids.Length - 1f), true);
-                // Tentáculos 3D: tubos que afinam até a ponta, serpenteando.
-                var tent = new Gem3D.GemMat { Base = new V3(0.035f, 0.022f, 0.055f), Matte = true, Gloss = 2.2f, SpecPow = 110f, Ambient = 0.30f, Rim = new V3(0.50f, 0.22f, 0.80f), Edges = false };   // gosma preta molhada
-                int[] tids = { g.M4, g.M5, g.M6 }; float[] ph = { 0f, 1.7f, 3.1f }, bd = { 1f, -1f, 1f };
-                for (int k = 0; k < 3; k++)
-                {
-                    var path = new List<V3>();
-                    for (int i = 0; i < 28; i++)
-                    {
-                        float u = i / 27f;
-                        float cx = bd[k] * 0.62f * MathF.Sin(u * 4.2f + ph[k]) * MathF.Pow(u, 0.8f);
-                        path.Add(new V3(cx, -0.95f + 1.9f * u, 0.10f * MathF.Sin(u * 3f + ph[k])));
-                    }
-                    g.Tex[tids[k]] = Gem3D.Render(Gem3D.Tube(path, u => (0.30f * MathF.Pow(1f - u, 0.9f) + 0.012f) * (1f + 0.10f * MathF.Sin(u * 17f + k * 2f) * (1f - u)), 20), 0f, 0f, g.Size[tids[k]], tent, 1f);
-                    // Ondas de gosma correndo da base para a ponta (8 quadros em ciclo).
-                    if (g.TentFrames.Length == 0) g.TentFrames = new int[24];
-                    for (int f = 0; f < 8; f++)
-                    {
-                        float phw = f / 8f * MathF.Tau;
-                        g.TentFrames[k * 8 + f] = g.Add(g.Size[tids[k]], Gem3D.Render(Gem3D.Tube(path, u => (0.30f * MathF.Pow(1f - u, 0.9f) + 0.012f) * (1f + 0.13f * MathF.Sin(u * 17f - phw + k * 2f) * (1f - u * 0.7f)), 20), 0f, 0f, g.Size[tids[k]], tent, 1f));
-                    }
-                }
-                // Fios de gosma (do grosso ao quase arrebentando) e o pedaço pendurado com gota na ponta.
-                g.GooStrand = new int[12];
-                for (int bi = 0; bi < 2; bi++)
-                for (int i = 0; i < 6; i++)
-                {
-                    float neck = 1f - i / 5f * 0.92f, bend = bi == 0 ? 0.16f : -0.12f;
-                    var sp = new List<V3>();
-                    for (int j = 0; j < 24; j++) { float u = j / 23f; sp.Add(new V3(bend * MathF.Sin(u * MathF.PI) * (0.6f + 0.4f * neck), -0.95f + 1.9f * u, 0f)); }
-                    g.GooStrand[bi * 6 + i] = g.Add(S, Gem3D.Render(Gem3D.Tube(sp, u => 0.16f * (1f - (1f - neck) * MathF.Exp(-Sq((u - 0.5f) / 0.26f))) * (1f + 0.55f * (MathF.Exp(-u / 0.06f) + MathF.Exp(-(1f - u) / 0.06f))) + 0.004f, 16), 0f, 0f, S, tent, 1f));
-                }
-                {
-                    var sp = new List<V3>();
-                    for (int j = 0; j < 24; j++) { float u = j / 23f; sp.Add(new V3(0.02f * MathF.Sin(u * 4f), -0.95f + 1.9f * u, 0f)); }
-                    // Base grossa embaixo (u = 0), afinando, com uma gota na ponta de cima.
-                    g.GooDrip = g.Add(S, Gem3D.Render(Gem3D.Tube(sp, u => 0.16f * MathF.Pow(1f - u, 1.6f) * (1f + 0.5f * MathF.Exp(-u / 0.06f)) + 0.06f * MathF.Exp(-Sq((u - 0.88f) / 0.06f)) + 0.004f, 16), 0f, 0f, S, tent, 1f));
-                }
-                // Filete de veneno: fita fina de líquido verde com a cabeça arredondada (embaixo, u = 0).
-                {
-                    var venomF = new Gem3D.GemMat { Base = new V3(0.30f, 0.85f, 0.18f), Matte = true, Gloss = 1.6f, SpecPow = 60f, Ambient = 0.45f, Rim = new V3(0.7f, 1f, 0.5f), Edges = false };
-                    var sp = new List<V3>();
-                    for (int j = 0; j < 20; j++) { float u = j / 19f; sp.Add(new V3(0.04f * MathF.Sin(u * 5f), -0.95f + 1.9f * u, 0f)); }
-                    g.Rivulet = g.Add(S, Gem3D.Render(Gem3D.Tube(sp, u => 0.10f * (0.45f + 0.55f * MathF.Exp(-u / 0.12f)) * (1f - 0.6f * u) + 0.08f * MathF.Exp(-Sq(u / 0.05f)), 12), 0f, 0f, S, venomF, 1f));
-                }
-                // Gotas de veneno em líquido 3D.
-                var venom = new Gem3D.GemMat { Base = new V3(0.30f, 0.85f, 0.18f), Matte = true, Gloss = 1.4f, Ambient = 0.3f, Rim = new V3(0.7f, 1f, 0.5f), Edges = false };
-                g.Tex[g.Venom] = Gem3D.Render(DropMesh3D(), 0f, 0f, g.Size[g.Venom], venom, 0.95f);
-                Func<float, float, float> sock = (x, y) => Eye(x / 1.05f, y / 1.05f) * 1.05f;
-                // Encaixe curvo na gosma (segue a bola).
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.BallFrames[0]], sock, BatTex, BallR * 0.985f, 0.08f, 0.03f, S, out var cfl));
-                // Gota de gosma preta (espirro ao ativar).
-                g.GooBlob = g.Add(64, Gem3D.Render(DropMesh3D(), 0f, 0f, 64, new Gem3D.GemMat { Base = new V3(0.035f, 0.022f, 0.055f), Matte = true, Gloss = 2.2f, SpecPow = 110f, Ambient = 0.30f, Rim = new V3(0.50f, 0.22f, 0.80f), Edges = false }, 0.95f));
-                // Gosma se abrindo para o olho sair (e fechando de volta): 8 estágios do furo.
-                g.GooLid = new int[8];
-                for (int i = 0; i < 8; i++)
-                {
-                    float k = 0.02f + i / 7f * 1.0f;
-                    g.GooLid[i] = g.Add(S, Gem3D.GooBall(S, 0.94f, 0f, gooRim, gooSheen, 29,
-                        hole: (x, y) => sock(x / k, y / k) * k, outer: (x, y) => sock(x, y) - 0.03f));
-                }
-                {
-                    float ckf = BallR / (BallR - 0.08f);
-                    var cpl = Gem3D.LiquidPool((x, y) => sock(x * ckf, y * ckf), BatTex, new System.Numerics.Vector3(0.40f, 1.0f, 0.22f), 0.04f);
-                    for (int i = 0; i < cfl.Length; i++) cpl[i * 4 + 3] *= cfl[i];
-                    g.SocketPoolTex = g.Add(BatTex, cpl);
-                }
-                // Bolhas e olhinhos da escuridão também com volume.
-                g.Tex[g.Particle] = Gem3D.Bubble3D(g.Size[g.Particle], new System.Numerics.Vector3(0.45f, 1.0f, 0.35f));
-                g.Tex[g.MiniEye] = MiniEye3D();
             }
             // Peças da animação de abate.
-            if (kind == Sangue) { g.KillCap = g.Add(64, LiquidBlob(0x3A0006, 0xA0101C, 0xFF9090, 0)); g.KillStreak = g.Add(64, BloodStreak()); }
-            if (kind == Corrompida) { g.KillCap = g.Add(64, LiquidBlob(0x060310, 0x1C0A2C, 0xC8A0FF, 1)); g.KillGrab = true; }
-            if (kind == Luz)
-            {
-                g.KillStreak = g.Add(64, PrismStreak(0)); g.KillStreak2 = g.Add(64, PrismStreak(1));
-                g.LightFeather = g.Add(64, LightFeatherTex());
-                g.HaloRingTex = g.Add(128, HaloRingTexture());
-                {
-                    var (lc2, lf2) = LuzGem();
-                    var dmat = new Gem3D.GemMat { Base = lc2, Deep = lc2 * 0.75f, Sparkle = 1.0f, Fire = lf2 };
-                    g.LightBat = new int[4];
-                    for (int i = 0; i < 4; i++) g.LightBat[i] = g.Add(128, Gem3D.Render(CrystalBat(0.35f + 0.65f * i / 3f), 0f, -0.05f, 128, dmat, 1f));
-                }
-                g.KillRunes = new int[9];
-                for (int i = 0; i < 9; i++)
-                {
-                    // Três paletas misturadas: dourada, branco-dourada e branca com arco-íris (prisma).
-                    int pal = i % 3;
-                    var px = pal == 0 ? GlyphTex(HolyVampRune(i), 64, 0.07f, true, 0.35f, 0xFFB830, 0xFFF0B0)
-                           : pal == 1 ? GlyphTex(HolyVampRune(i), 64, 0.07f, true, 0.35f, 0xFFE8A0, 0xFFFFFF)
-                           : RainbowTint(GlyphTex(HolyVampRune(i), 64, 0.07f, true, 0.40f, 0xE0E8FF, 0xFFFFFF), 64);
-                    g.KillRunes[i] = g.Add(64, px);
-                }
-                g.HolyFire = new int[1];
-                // Fogo sagrado como o do jogo: véus altos e translúcidos, clarão amarelo na base, lascas de luz.
-                g.Veil = new int[16];
-                for (int i = 0; i < 16; i++) g.Veil[i] = g.Add(192, Gem3D.HolyVeilSheet(192, i / 16f, 5));
-                g.FireBloom = g.Add(128, Gem3D.YellowBloom(128));
-                g.FireShard = g.Add(64, Gem3D.LightShard(64));
-                g.FireRim = g.Add(S, Paint(S, (x, y) => { float r = Len(x, y); float d = MathF.Abs(r - 0.44f); float n2 = Fbm(MathF.Atan2(y, x) * 2f + 3f, r * 6f); float a = MathF.Exp(-Sq(d / 0.05f)) * Clamp01(n2 * 2f - 0.5f); float hu = MathF.Atan2(y, x) / MathF.Tau * 2f; var rc = (0.5f + 0.5f * MathF.Cos(hu * MathF.Tau), 0.5f + 0.5f * MathF.Cos(hu * MathF.Tau + 2.1f), 0.5f + 0.5f * MathF.Cos(hu * MathF.Tau + 4.2f)); var cc = Mix(Mix(rc, (1f, 1f, 1f), 0.5f), (1f, 1f, 1f), Clamp01(a)); return (cc.r, cc.g, cc.b, Clamp01(a * 1.4f)); }));
-            }
             if (kind == Caos)
             {
                 g.KillRunes = new int[9];
                 for (int i = 0; i < 9; i++) g.KillRunes[i] = g.Add(64, GlyphTex(SmallRune(i * 4 + 1 + i / 3), 64, 0.085f, true, 0.9f, 0xC050FF, 0xFFF0FF));
             }
-            if (kind == Sangue)
-            {
-                g.Tex[g.Ball] = Gem3D.MineralStone(g.Size[g.Ball], 0.94f, rimC);
-                g.OpaqueBall = true;
-                Func<float, float, float> sock = (x, y) => Drop(x / 1.06f, (y + 0.02f) / 1.06f) * 1.06f;
-                // Encaixe curvo (segue a bola), com sangue no fundo.
-                const float sdep = 0.08f;
-                g.Socket = g.Add(BatTex, Gem3D.CarvedSphere(g.Tex[g.Ball], sock, BatTex, BallR * 0.985f, sdep, 0.03f, g.Size[g.Ball], out var sfloor));
-                float skf = BallR / (BallR - sdep);
-                var spool = Gem3D.LiquidPool((x, y) => sock(x * skf, y * skf), BatTex, new System.Numerics.Vector3(0.75f, 0.04f, 0.08f), 0.04f);
-                for (int i = 0; i < sfloor.Length; i++) spool[i * 4 + 3] *= sfloor[i];
-                g.SocketPoolTex = g.Add(BatTex, spool);
-                // Veias de sangue dentro da hematita (pulsam com o coração) e anel do respingo ao ativar.
-                g.BloodVeins = g.Add(BatTex, Gem3D.Veins(BatTex, 0.94f, 13, new System.Numerics.Vector3(0.85f, 0.05f, 0.10f), new System.Numerics.Vector3(1.0f, 0.55f, 0.50f)));
-                g.BloodRing = g.Add(S, Paint(S, (x, y) => { float r = Len(x, y), an = MathF.Atan2(y, x); float w = 0.86f + 0.04f * MathF.Sin(an * 9f) + 0.02f * MathF.Sin(an * 23f); float l = MathF.Abs(r - w); float c = MathF.Exp(-Sq(l / 0.03f)), h = MathF.Exp(-Sq(l / 0.10f)) * 0.5f; var col = Mix(Rgb(0x5A0010), Rgb(0xE02030), c); return (col.r, col.g, col.b, Clamp01(c + h)); }));
-                LegendSangue3D(g, rimC);
-            }
-            else if (!g.OpaqueBall) Gem3D.SphereShade(g.Tex[g.Ball], g.Size[g.Ball], 0.94f, rimC);
+            if (!g.OpaqueBall) Gem3D.SphereShade(g.Tex[g.Ball], g.Size[g.Ball], 0.94f, rimC);
         }
+        if (kind == Luz)
+            foreach (int ti in new[] { g.A1, g.A2, g.Halo })   // a aura ficava cortada num quadrado (borda da textura acesa)
+                if (ti >= 0) EdgeFade(g.Tex[ti], g.Size[ti]);
+        if (kind == Luz && LuzGreen < 0.999f) foreach (var t in g.Tex) Ungreen(t, LuzGreen);
+        if (kind == Caos || kind == Tempestade)   // névoa fraca encostando na borda virava um quadrado na tela
+        {
+            foreach (int ti in g.BallFrames) EdgeFade(g.Tex[ti], g.Size[ti], 0.12f);
+            if (g.Ball >= 0) EdgeFade(g.Tex[g.Ball], g.Size[g.Ball], 0.12f);
+        }
+        g.Scale = KindScale(kind);
         g.MeasureExtents();
         return g;
+    }
+
+    /// <summary>Tamanho de cada joia na barra, igualando o corpo visível ao do planeta da Corrompida.</summary>
+    static float KindScale(int kind) => kind switch
+    {
+        Gelo => 1.25f,
+        Caos => 1.35f,
+        Tempestade => 1.25f,
+        Luz => 1.30f,
+        Sangue => 1.35f,
+        _ => 1f,
+    };
+
+    /// <summary>Apaga suavemente o que encosta na borda da textura (círculo inscrito), para não aparecer um quadrado.</summary>
+    static void EdgeFade(float[] px, int n, float width = 0.25f)
+    {
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                float r = MathF.Sqrt(u * u + v * v);
+                px[(y * n + x) * 4 + 3] *= Clamp01((1f - r) / width);
+            }
+    }
+
+    /// <summary>Quanto do verde da paleta da luz fica (1 = todo, 0 = só amarelo e branco).</summary>
+    internal static float LuzGreen = 0.2f;   // escolhido: verde 20%, amarelo realçado
+
+    /// <summary>Tira parte do verde: o excesso de verde vira amarelo (sobe o vermelho) e um pouco de branco.</summary>
+    static void Ungreen(float[] px, float keep)
+    {
+        float k = 1f - keep;
+        for (int o = 0; o + 3 < px.Length; o += 4)
+        {
+            float r = px[o], gr = px[o + 1], b = px[o + 2];
+            float ex = gr - r;
+            if (ex <= 0f) continue;   // sem verde sobrando: branco, prata e dourado ficam como estão
+            r += ex * k;
+            b += (gr - b) * k * 0.35f;                     // puxa para o branco também
+            b *= 1f - 0.22f * k;                           // e um pouco mais de amarelo (menos azul)
+            float lift = 1f + 0.12f * k;                   // realce leve do amarelo/branco
+            px[o] = Math.Min(1f, r * lift); px[o + 1] = Math.Min(1f, gr * lift); px[o + 2] = Math.Min(1f, b * lift);
+        }
     }
 
     /// <summary>Estilo 3D: as mesmas artes, com relevo, luz e materiais.</summary>
@@ -3938,183 +3503,8 @@ internal static class GemArt
     static (float r, float g, float b) energyOf(int e) => e switch
     {
         Gelo => Rgb(0x8AD8FF), Caos => Rgb(0xC060FF), Tempestade => Rgb(0x8AD8FF),
-        Corrompida => Rgb(0x9CF050), Luz => Rgb(0xFFE8A8), _ => Rgb(0xFF3A50),
+        Corrompida => Rgb(0x9CF050), Luz => Rgb(0xD8FF9A), _ => Rgb(0xFF3A50),
     };
-
-    /// <summary>
-    /// Pós-processo 3D de uma camada: tira um mapa de altura da própria forma (cúpula a partir da borda +
-    /// detalhe da pintura), calcula as normais e ilumina com luz principal quente de cima/esquerda,
-    /// preenchimento frio, contraluz na cor do elemento e brilho especular. Camadas difusas (névoa, brilho,
-    /// fogo) ganham só volume suave para não virarem "plástico".
-    /// </summary>
-    static void Shade3D(float[] px, int n, (float r, float g, float b) rimCol)
-    {
-        int N = n * n;
-        int solid = 0, any = 0;
-        for (int i = 0; i < N; i++) { float a = px[i * 4 + 3]; if (a > 0.02f) any++; if (a > 0.9f) solid++; }
-        if (any == 0) return;
-        bool isSolid = solid > any * 0.35f;
-
-        // Distância até a borda (chanfro 3-4), só dentro da forma.
-        var d = new float[N];
-        const float INF = 1e6f;
-        for (int i = 0; i < N; i++) d[i] = px[i * 4 + 3] > 0.5f ? INF : 0f;
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int i = y * n + x; if (d[i] == 0f) continue;
-                float v = d[i];
-                if (x > 0) v = MathF.Min(v, d[i - 1] + 1f);
-                if (y > 0) v = MathF.Min(v, d[i - n] + 1f);
-                if (x > 0 && y > 0) v = MathF.Min(v, d[i - n - 1] + 1.414f);
-                if (x < n - 1 && y > 0) v = MathF.Min(v, d[i - n + 1] + 1.414f);
-                if (x == 0 || y == 0 || x == n - 1 || y == n - 1) v = MathF.Min(v, 1f);
-                d[i] = v;
-            }
-        for (int y = n - 1; y >= 0; y--)
-            for (int x = n - 1; x >= 0; x--)
-            {
-                int i = y * n + x; if (d[i] == 0f) continue;
-                float v = d[i];
-                if (x < n - 1) v = MathF.Min(v, d[i + 1] + 1f);
-                if (y < n - 1) v = MathF.Min(v, d[i + n] + 1f);
-                if (x < n - 1 && y < n - 1) v = MathF.Min(v, d[i + n + 1] + 1.414f);
-                if (x > 0 && y < n - 1) v = MathF.Min(v, d[i + n - 1] + 1.414f);
-                d[i] = v;
-            }
-
-        float R = MathF.Max(2f, n * (isSolid ? 0.07f : 0.12f));
-        var h = new float[N];
-        for (int i = 0; i < N; i++)
-        {
-            float a = px[i * 4 + 3];
-            float dd = MathF.Min(d[i] + a * 0.5f, R) / R;            // 0 na borda .. 1 dentro
-            float dome = MathF.Sqrt(MathF.Max(0f, 1f - (1f - dd) * (1f - dd)));
-            float lum = 0.3f * px[i * 4] + 0.55f * px[i * 4 + 1] + 0.15f * px[i * 4 + 2];
-            h[i] = dome * R + (isSolid ? lum * R * 0.25f : a * R * 0.6f);
-        }
-
-        // Luzes (x para a direita, y para cima, z para fora da tela).
-        float lx = -0.50f, ly = 0.62f, lz = 0.60f; float ll = MathF.Sqrt(lx * lx + ly * ly + lz * lz); lx /= ll; ly /= ll; lz /= ll;
-        float hx = lx, hy = ly, hz = lz + 1f; float hl = MathF.Sqrt(hx * hx + hy * hy + hz * hz); hx /= hl; hy /= hl; hz /= hl;
-        var res = new float[N * 4];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int i = y * n + x;
-                float a = px[i * 4 + 3];
-                res[i * 4 + 3] = a;
-                if (a <= 0.001f) continue;
-                float hL = h[y * n + Math.Max(0, x - 1)], hR = h[y * n + Math.Min(n - 1, x + 1)];
-                float hD = h[Math.Max(0, y - 1) * n + x], hU = h[Math.Min(n - 1, y + 1) * n + x];
-                float nx = (hL - hR) * 0.5f, ny = (hD - hU) * 0.5f, nz = 1f;
-                float nl = MathF.Sqrt(nx * nx + ny * ny + nz * nz); nx /= nl; ny /= nl; nz /= nl;
-                float ndl = MathF.Max(0f, nx * lx + ny * ly + nz * lz);
-                float r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
-                if (isSolid)
-                {
-                    float diff = 0.30f + 0.95f * ndl;
-                    float fill = MathF.Max(0f, -nx * 0.6f - ny * 0.3f) * 0.18f;          // preenchimento frio da direita/baixo
-                    float spec = MathF.Pow(MathF.Max(0f, nx * hx + ny * hy + nz * hz), 36f) * 0.55f;
-                    float rim = MathF.Pow(1f - nz, 2.2f) * MathF.Max(0f, -ny * 0.5f + nx * 0.5f + 0.4f) * 0.55f;
-                    r = r * diff + fill * 0.55f + spec * 1.00f + rim * rimCol.r;
-                    g = g * diff + fill * 0.70f + spec * 0.96f + rim * rimCol.g;
-                    b = b * diff + fill * 1.00f + spec * 0.88f + rim * rimCol.b;
-                }
-                else
-                {
-                    // Volume suave: mais claro em cima/esquerda, mais denso no meio.
-                    float vol = 0.78f + 0.40f * ndl;
-                    r *= vol; g *= vol; b *= vol;
-                }
-                res[i * 4] = Math.Clamp(r, 0f, 1f); res[i * 4 + 1] = Math.Clamp(g, 0f, 1f); res[i * 4 + 2] = Math.Clamp(b, 0f, 1f);
-            }
-        Array.Copy(res, px, res.Length);
-    }
-
-    /// <summary>Gota de líquido 3D (sólido de revolução, ponta em cima).</summary>
-    static Gem3D.Mesh DropMesh3D() => Gem3D.Sheet((u, v) =>
-    {
-        float th = u * MathF.Tau, y = 0.95f - 1.9f * v;
-        float k = (0.95f - y) / 1.9f;
-        float r = k < 0.62f ? 0.62f * MathF.Pow(k / 0.62f, 1.25f) : 0.62f * MathF.Sqrt(MathF.Max(0f, 1f - MathF.Pow((k - 0.62f) / 0.38f, 2f)));
-        return new V3(MathF.Cos(th) * r * 0.85f, y * 0.92f, MathF.Sin(th) * r * 0.85f);
-    }, 20, 18);
-
-    /// <summary>Sangue Lendária em 3D: chifres de obsidiana com sulcos, gola de vampiro e morcegos.</summary>
-    static void LegendSangue3D(GemStyle g, System.Numerics.Vector3 rimC)
-    {
-        // Chifres: mesmo caminho do 2D (Bézier), um de cada lado, inclinados para trás.
-        var horn = new Gem3D.GemMat { Base = new V3(0.16f, 0.11f, 0.13f), Matte = true, Gloss = 0.35f, Rim = rimC * 0.6f, Edges = false };
-        Gem3D.Mesh Horn(float side)
-        {
-            var path = new List<V3>();
-            for (int i = 0; i < 30; i++)
-            {
-                float u = i / 29f, v = 1f - u;
-                float hx = v * v * v * 0.30f + 3 * v * v * u * 0.52f + 3 * v * u * u * 0.86f + u * u * u * 0.74f;
-                float hy = v * v * v * 0.22f + 3 * v * v * u * 0.50f + 3 * v * u * u * 0.52f + u * u * u * 0.92f;
-                path.Add(new V3(side * hx, hy, -0.25f * u));
-            }
-            // Sulcos: o raio ondula ao longo do chifre.
-            return Gem3D.Tube(path, u => (0.15f * MathF.Pow(1f - u, 0.8f) + 0.008f) * (1f - 0.04f * MathF.Pow(MathF.Abs(MathF.Sin(u * 22f)), 6f)), 14);
-        }
-        g.Tex[g.M1] = Gem3D.Render(Gem3D.Merge((Horn(1f), V3.Zero, 1f), (Horn(-1f), V3.Zero, 1f)), 0f, 0.1f, g.Size[g.M1], horn, 1f);
-
-        // Gola: forro de cetim vermelho com pregas (kind 2), borda preta grossa contornando as pontas.
-        var cloth = new Gem3D.GemMat { Base = new V3(0.07f, 0.06f, 0.08f), Alt = new V3(0.50f, 0.03f, 0.08f), Matte = true, Gloss = 0.6f, Ambient = 0.42f, Rim = rimC * 0.4f, Edges = false };
-        // Capa de gola alta e rígida: sai larga dos ombros, sobe rente à bola e a borda de cima
-        // vira para fora em ondas, mostrando o preto de fora; por dentro, forro vermelho com dobras.
-        V3 Inner(float sgn, float u)
-        {
-            // Rente à pedra, por trás dela: arco da borda, de um pouco abaixo do meio até o alto.
-            float a = (-20f + 95f * u) * MathF.PI / 180f;
-            return new V3(sgn * MathF.Cos(a) * 0.40f, 0.05f + MathF.Sin(a) * 0.40f, -0.40f);
-        }
-        V3 Outer(float sgn, float u)
-        {
-            float v = 1f - u;
-            // Borda de fora em curva: sai larga do ombro, entra na cintura e varre para fora até a ponta alta.
-            // Nasce na borda da pedra (lado, um pouco abaixo do meio) e varre em curva para fora até a ponta alta.
-            float x = v * v * v * 0.44f + 3 * v * v * u * 0.70f + 3 * v * u * u * 0.52f + u * u * u * 1.02f;
-            float y = v * v * v * -0.12f + 3 * v * v * u * 0.10f + 3 * v * u * u * 0.55f + u * u * u * 0.96f;
-            return new V3(sgn * x, y, -0.15f + 0.12f * u);
-        }
-        V3 Cloth(float sgn, float u, float v)
-        {
-            var p = V3.Lerp(Inner(sgn, u), Outer(sgn, u), v);
-            float fold = (0.035f * MathF.Sin(v * 3.5f * MathF.PI + 0.4f) + 0.012f * MathF.Sin(v * 8f * MathF.PI + 1.7f)) * (0.3f + 0.7f * u) * MathF.Sin(MathF.Min(1f, v * 1.4f) * MathF.PI * 0.5f);   // dobras subindo da gola
-            p.Z += fold;
-            return p;
-        }
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        for (int sd = -1; sd <= 1; sd += 2)
-        {
-            float sg = sd;
-            parts.Add((Gem3D.Sheet((u, v) => Cloth(sg, u, v), 60, 24, 2), V3.Zero, 1f));
-            // Borda virada: o tecido dobra para fora e para trás (lado preto), mais na parte de cima.
-            parts.Add((Gem3D.Sheet((u, w) =>
-            {
-                var a = Cloth(sg, u, 1f);
-                // A borda enrola para fora; perto da ponta vira um caracol (como na referência).
-                var t = Cloth(sg, Math.Min(1f, u + 0.02f), 1f) - Cloth(sg, Math.Max(0f, u - 0.02f), 1f);
-                var outDir = V3.Normalize(new V3(t.Y * sg, -t.X * sg, 0f) * sg);
-                if (outDir.X * sg < 0f) outDir = -outDir;
-                float width = 0.04f + 0.12f * MathF.Pow(u, 3f);
-                float ang = w * MathF.PI * (0.6f + 0.6f * u * u);
-                return a + outDir * (MathF.Sin(ang) * width) + new V3(0, 0, (1f - MathF.Cos(ang)) * width * 0.8f + 0.01f);
-            }, 60, 6, 0), V3.Zero, 1f));
-        }
-        g.Tex[g.Collar] = Gem3D.Render(Gem3D.Merge(parts.ToArray()), 0f, 0f, g.Size[g.Collar], cloth, 0.75f);
-        g.CollarScale = 1f / 0.75f;
-
-        // Morcegos continuam em silhueta: pequenos demais para o 3D ler bem.
-        g.Tex[g.Eyes] = Gem3D.EyePair(g.Size[g.Eyes], 0.24f / 0.70f, rimC);
-        // Gotas de sangue pingando: líquido 3D brilhante (sólido de revolução em forma de gota).
-        var liquid = new Gem3D.GemMat { Base = new V3(0.62f, 0.02f, 0.07f), Matte = true, Gloss = 1.4f, Ambient = 0.25f, Rim = rimC, Edges = false };
-        var dropMesh = DropMesh3D();
-        g.Tex[g.Particle] = Gem3D.Render(dropMesh, 0f, 0f, g.Size[g.Particle], liquid, 0.95f);
-    }
 
     delegate float Sd(float x, float y);
     delegate (float r, float g, float b)? GemColorFn(float x, float y, float d);
@@ -4157,13 +3547,6 @@ internal static class GemArt
         return MathF.Min(d, Poly(px, py, -0.17f, 0.40f, 0.17f, 0.40f, 0f, 0.80f));
     }
 
-    static float Drop(float x, float y)
-    {
-        float c = Len(x, y + 0.22f) - 0.46f;
-        float t = Poly(x, y, -0.33f, -0.05f, 0.33f, -0.05f, 0f, 0.84f);
-        return SMin(c, t, 0.12f);
-    }
-
     static float Flake(float x, float y)
     {
         // Floco natural: hexágono fino ligando os braços pelo meio, e as pontas
@@ -4198,796 +3581,17 @@ internal static class GemArt
         return d;
     }
 
-    /// <summary>Estrela de gelo de 8 pontas: 4 longas (cima/baixo/lados) e 4 curtas nas diagonais.</summary>
-    static float IceStar(float x, float y)
-    {
-        var v = new float[32];
-        for (int k = 0; k < 8; k++)
-        {
-            float a = MathF.PI / 2f + k * MathF.PI / 4f;
-            float r = k % 2 == 0 ? 0.92f : 0.64f;
-            v[k * 4] = MathF.Cos(a) * r; v[k * 4 + 1] = MathF.Sin(a) * r;
-            float b = a + MathF.PI / 8f;
-            v[k * 4 + 2] = MathF.Cos(b) * 0.34f; v[k * 4 + 3] = MathF.Sin(b) * 0.34f;
-        }
-        return PolyN(x, y, v);
-    }
-
-    /// <summary>Gelo escuro verdadeiro: facetas azul-marinho quase pretas, arestas e contorno ciano.</summary>
-    static float[] TrueIceTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float d = IceStar(x, y);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float ang = MathF.Atan2(y, x);
-        float step = MathF.PI / 4f;
-        float k = MathF.Round((ang - MathF.PI / 2f) / step);
-        float pa = MathF.PI / 2f + k * step;
-        float side = MathF.Sin(ang - pa);
-        float nx = -MathF.Sin(pa) * MathF.Sign(side), ny = MathF.Cos(pa) * MathF.Sign(side);
-        float lit = Clamp01(0.5f + 0.5f * (nx * -0.6f + ny * 0.8f));
-        var dark = Rgb(0x02060F); var mid = Rgb(0x0A1A3A); var light = Rgb(polished ? 0x2E5C9A : 0x234A80);
-        var c = lit > 0.5f ? Mix(mid, light, (lit - 0.5f) * 2f) : Mix(dark, mid, lit * 2f);
-        float r = Len(x, y);
-        // Fraturas internas (linhas escuras finas).
-        float fr = Clamp01(1f - MathF.Abs(Fbm(x * 5f + 3f, y * 5f - 2f) - 0.5f) / 0.02f);
-        c = Mix(c, Rgb(0x010309), fr * 0.6f);
-        float ridge = Clamp01(1f - MathF.Abs(side) * r / 0.010f) * Clamp01(r / 0.15f);
-        c = Mix(c, Rgb(0x7ADFFF), ridge * 0.75f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.014f) / 0.014f);
-        c = Mix(c, Rgb(0x8AE8FF), rim * 0.85f);
-        float outer = Clamp01(1f - MathF.Abs(d + 0.003f) / 0.006f);
-        c = Mix(c, Rgb(0x020814), outer * 0.8f);
-        float sx = x + 0.12f, sy = y - 0.30f;
-        float star = Clamp01(1f - Len(sx, sy) / 0.04f) + Clamp01(1f - MathF.Abs(sx) / 0.01f) * Clamp01(1f - MathF.Abs(sy) / 0.12f)
-                   + Clamp01(1f - MathF.Abs(sy) / 0.01f) * Clamp01(1f - MathF.Abs(sx) / 0.12f);
-        c = Mix(c, Rgb(0xE8FAFF), Clamp01(star) * (polished ? 0.9f : 0.6f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Brilho azul-claro dentro do gelo: veios e núcleo (duas sementes que se alternam).</summary>
-    static float[] IceGlow(float seed, Sd shape) => Paint(S, (x, y) =>
-    {
-        float d = shape(x, y) + 0.03f;
-        if (d > 0f) return default;
-        float r = Len(x, y);
-        float n = Fbm(x * 3.6f + seed, y * 3.6f - seed);
-        float vein = Clamp01(1f - MathF.Abs(n - 0.5f) / 0.028f);
-        float core = Clamp01(1f - r / 0.30f);
-        float fade = Clamp01(-d / 0.05f);
-        float a = Clamp01(vein * 0.85f + core * core * 0.7f) * fade;
-        var c = Mix(Rgb(0x2A9CFF), Rgb(0xD8F8FF), Clamp01(vein * 0.6f + core * 0.5f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Geada fosca cobrindo a estrela (some quando ela é ativada).</summary>
-    static float[] FrostCoatTex(Sd shape) => Paint(S, (x, y) =>
-    {
-        float d = shape(x, y) - 0.015f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float n = Fbm(x * 9f + 1f, y * 9f + 5f), n2 = Noise(x * 40f, y * 40f);
-        float fringe = Clamp01((-d) / 0.04f);
-        var c = Mix(Rgb(0x9AC4E8), Rgb(0xF2FAFF), n);
-        float alpha = (0.35f + 0.35f * n + (n2 > 0.8f ? 0.3f : 0f)) * (0.6f + 0.4f * fringe);
-        return (c.r, c.g, c.b, a * alpha);
-    });
-
-    /// <summary>Cristal de gelo escuro (base embaixo, ponta em cima) que cresce em volta da estrela.</summary>
-    static float[] IceSpikeTex() => Paint(64, (x, y) =>
-    {
-        float d = PolyN(x, y, new[] { -0.55f, -0.95f, 0.55f, -0.95f, 0.65f, 0.25f, 0f, 0.97f, -0.65f, 0.25f });
-        float a = Cover(d * 0.5f, 64);
-        if (a <= 0f) return default;
-        var c = x < 0f ? Mix(Rgb(0x0E2A55), Rgb(0x3A78C0), Clamp01(0.5f + y * 0.5f)) : Mix(Rgb(0x040C1E), Rgb(0x14325E), Clamp01(0.5f + y * 0.5f));
-        float ridge = Clamp01(1f - MathF.Abs(x) / 0.06f) * Clamp01(y + 0.9f);
-        c = Mix(c, Rgb(0xA8EEFF), ridge * 0.7f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.03f) / 0.04f);
-        c = Mix(c, Rgb(0x8AE8FF), rim * 0.8f);
-        return (c.r, c.g, c.b, a * 0.92f);
-    });
-
-    static float[] SnowDotTex() => Paint(32, (x, y) =>
-    {
-        float r = Len(x, y);
-        float a = Clamp01(1f - r) * Clamp01(1f - r);
-        return (0.95f, 0.98f, 1f, Clamp01(a * 1.6f));
-    });
-
-    /// <summary>Casca de gelo sobre a bola: reflexo, trincas finas e borda congelada.</summary>
-    static float[] IceShellTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.95f) return default;
-        float a = 0f; var c = (0.92f, 0.97f, 1f);
-        float hl = Clamp01(1f - MathF.Abs(Len(x + 0.10f, y + 0.12f) - 0.70f) / 0.06f) * Clamp01((-x + y) * 1.5f - 0.2f);
-        a = Math.Max(a, hl * 0.55f);
-        float n = Fbm(x * 3.2f + 7f, y * 3.2f + 1f);
-        float crack = Clamp01(1f - MathF.Abs(n - 0.5f) / 0.012f) * Clamp01((r - 0.35f) / 0.3f);
-        a = Math.Max(a, crack * 0.55f);
-        float rim = Clamp01((r - 0.80f) / 0.14f);
-        a = Math.Max(a, rim * rim * 0.45f * (0.6f + 0.4f * Noise(x * 30f, y * 30f)));
-        a = Math.Max(a, 0.08f);
-        return (c.Item1, c.Item2, c.Item3, a * Clamp01((0.95f - r) / 0.02f));
-    });
-
-    /// <summary>Floco de neve de seis braços com brilho.</summary>
-    static float[] FlakeTex() => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float sec = MathF.Tau / 6f;
-        float aa = ang - MathF.Round(ang / sec) * sec;
-        float px = MathF.Cos(aa) * r, py = MathF.Abs(MathF.Sin(aa) * r);
-        float arm = Math.Max(py - 0.05f, px - 0.85f);
-        float bpos = px - MathF.Round(px / 0.3f) * 0.3f;
-        float branch = (px > 0.2f && px < 0.8f) ? MathF.Abs(py - MathF.Abs(bpos) * 0.0f - (px - MathF.Floor(px / 0.3f) * 0.3f) * 0.9f) - 0.035f : 9f;
-        float d = MathF.Min(arm, MathF.Min(branch, r - 0.12f));
-        float a = Cover(d * 0.6f, 64);
-        float glow = Clamp01(1f - r) * 0.35f;
-        return (0.92f, 0.98f, 1f, Math.Max(a, glow * glow));
-    });
-
-    /// <summary>Névoa gelada em faixa (rola por baixo da bola).</summary>
-    static float[] MistTex() => Paint(S, (x, y) =>
-    {
-        float band = MathF.Exp(-Sq(y / 0.32f)) * Clamp01(1f - MathF.Abs(x) / 1.0f);
-        float n = Fbm(x * 2.2f + 3f, y * 4f);
-        float a = band * (0.35f + 0.65f * n) * 0.75f;
-        var c = Mix(Rgb(0x9ACBF0), Rgb(0xF0FAFF), n);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Anel de geada com dentes de cristal.</summary>
-    static float[] FrostRingTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float teeth = MathF.Pow(MathF.Abs(MathF.Cos(ang * 18f)), 10f);
-        float ring = Clamp01(1f - MathF.Abs(r - 0.86f) / (0.018f + 0.06f * teeth));
-        var c = Mix(Rgb(0x7ACFFF), Rgb(0xF0FCFF), teeth);
-        return (c.r, c.g, c.b, ring * 0.85f);
-    });
-
-    /// <summary>Coroa de geleira: picos de gelo escuro em leque atrás da bola.</summary>
-    static float[] GlacierTex() => Paint(256, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(x, y);          // 0 = para cima
-        if (MathF.Abs(ang) > 1.55f || r < 0.25f) return default;
-        float w = ang / 1.55f;                                    // -1..1
-        // Picos: um alto no meio, alternando altos e baixos para os lados.
-        float seg = (w + 1f) * 4.5f; int si = (int)MathF.Floor(seg); float f = seg - si;
-        float hA = 0.55f + 0.38f * GemStyle.Hash(si * 7 + 3) * (1f - 0.5f * MathF.Abs(w)), hB = 0.55f + 0.38f * GemStyle.Hash((si + 1) * 7 + 3) * (1f - 0.5f * MathF.Abs(w));
-        float peak = 1f - MathF.Abs(f - 0.5f) * 2f;
-        float R = 0.48f + (0.20f + 0.6f * peak) * (hA * (1f - f) + hB * f) * 0.75f;
-        float d = r - R;
-        float a = Cover(d * 0.8f, 256) * Clamp01((1.50f - MathF.Abs(ang)) / 0.15f);
-        if (a <= 0f) return default;
-        bool left = f < 0.5f;
-        var c = left ? Mix(Rgb(0x0A1A3A), Rgb(0x2E5C9A), Clamp01((r - 0.4f) / 0.6f)) : Mix(Rgb(0x02060F), Rgb(0x10284E), Clamp01((r - 0.4f) / 0.6f));
-        float ridge = Clamp01(1f - MathF.Abs(f - 0.5f) / 0.03f) * Clamp01((r - 0.5f) / 0.2f);
-        c = Mix(c, Rgb(0x8AE8FF), ridge * 0.6f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.012f) / 0.014f);
-        c = Mix(c, Rgb(0x9AF0FF), rim * 0.9f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Aurora boreal: cortinas verdes-ciano-violeta ondulando.</summary>
-    static float[] AuroraTex(float seed) => Paint(S, (x, y) =>
-    {
-        float y0 = -0.25f + 0.18f * MathF.Sin(x * 2.6f + seed) + 0.08f * MathF.Sin(x * 5.3f - seed);
-        float h = y - y0;
-        if (h < -0.08f) return default;
-        float body = Clamp01(1f + h / 0.08f) * MathF.Exp(-Sq(Math.Max(0f, h) / 0.45f));
-        float rays = 0.45f + 0.55f * Clamp01(MathF.Sin(x * 38f + Fbm(x * 3f + seed, y) * 7f) * 0.5f + 0.5f);
-        float fade = Clamp01((1f - MathF.Abs(x)) / 0.35f);
-        float a = body * rays * fade * 0.75f;
-        var c = Mix(Rgb(0x3CFFB0), Rgb(0x60C8FF), Clamp01(h / 0.35f));
-        c = Mix(c, Rgb(0xA078FF), Clamp01((h - 0.35f) / 0.3f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>
-    /// Asa de morcego de gelo (side = -1 esquerda, 1 direita), com anatomia de verdade: braço, cotovelo,
-    /// pulso com garra, dedos longos de tamanhos diferentes e membrana côncava, rasgada e trincada.
-    /// </summary>
-    static float[] IceBatWing(float side)
-    {
-        (float x, float y) sh = (-0.86f, -0.10f), el = (-0.42f, 0.38f), wr = (-0.02f, 0.58f);
-        var tips = new (float x, float y)[] { (0.92f, 0.86f), (0.96f, 0.22f), (0.62f, -0.30f), (0.10f, -0.58f) };
-        (float x, float y) body = (-0.84f, -0.52f);
-        // Contorno da membrana: pulso, pontas dos dedos com recortes côncavos entre elas, até o corpo.
-        var poly = new List<float> { wr.x, wr.y, tips[0].x, tips[0].y };
-        for (int k = 0; k + 1 < tips.Length; k++)
-        {
-            float mx = (tips[k].x + tips[k + 1].x) * 0.5f, my = (tips[k].y + tips[k + 1].y) * 0.5f;
-            float pull = k == 0 ? 0.30f : 0.36f;
-            poly.Add(mx + (wr.x - mx) * pull); poly.Add(my + (wr.y - my) * pull);
-            poly.Add(tips[k + 1].x); poly.Add(tips[k + 1].y);
-        }
-        float bx = (tips[^1].x + body.x) * 0.5f, by = (tips[^1].y + body.y) * 0.5f;
-        poly.Add(bx + 0.10f); poly.Add(by + 0.22f);
-        poly.Add(body.x); poly.Add(body.y);
-        poly.Add(sh.x); poly.Add(sh.y);
-        poly.Add(el.x); poly.Add(el.y);
-        var pv = poly.ToArray();
-        return Paint(256, (x0, y) =>
-        {
-            float x = x0 * side;
-            float bone = MathF.Min(Seg(x, y, sh.x, sh.y, el.x, el.y) - 0.055f, Seg(x, y, el.x, el.y, wr.x, wr.y) - 0.045f);
-            for (int k = 0; k < tips.Length; k++)
-            {
-                float l = Len(x - wr.x, y - wr.y) / Len(tips[k].x - wr.x, tips[k].y - wr.y);
-                bone = MathF.Min(bone, Seg(x, y, wr.x, wr.y, tips[k].x, tips[k].y) - 0.032f * (1f - 0.7f * Clamp01(l)));
-            }
-            float claw = Poly(x, y, wr.x - 0.05f, wr.y, wr.x + 0.04f, wr.y + 0.02f, wr.x - 0.10f, wr.y + 0.22f);   // garra do polegar
-            float joint = MathF.Min(Len(x - el.x, y - el.y) - 0.07f, Len(x - wr.x, y - wr.y) - 0.06f);
-            bone = MathF.Min(MathF.Min(bone, claw), joint);
-            // Membrana com borda irregular, furos e rasgos.
-            float mem = PolyN(x, y, pv) + (Fbm(x * 7f + 3f, y * 7f) - 0.5f) * 0.05f;
-            float holeN = Fbm(x * 3.3f + 11f, y * 3.3f - 4f);
-            float hole = (0.70f - holeN) * 0.6f;                       // < 0 = furo
-            float tear = MathF.Abs(Fbm(x * 2.2f - 7f, y * 5f) - 0.5f) - 0.012f;
-            float memD = MathF.Max(mem, -MathF.Min(hole, tear * 3f));
-            float am = Cover(memD * 0.5f, 256);
-            float ab = Cover(bone * 0.5f, 256);
-            if (am <= 0f && ab <= 0f) return default;
-            // Membrana translúcida azul mais forte, veios e trincas claras; borda (também dos furos) clara.
-            var c = Mix(Rgb(0x2E6AB4), Rgb(0x8CC0F0), Clamp01(Fbm(x * 4f, y * 4f) * 1.2f - 0.1f));
-            float crack = Clamp01(1f - MathF.Abs(Fbm(x * 6f + 2f, y * 6f) - 0.5f) / 0.015f);
-            c = Mix(c, Rgb(0xE8F6FF), crack * 0.65f);
-            float rim = Clamp01(1f - MathF.Abs(memD + 0.01f) / 0.016f);
-            c = Mix(c, Rgb(0xDDF0FF), rim * 0.85f);
-            float a = am * (0.68f + 0.3f * rim);
-            if (ab > 0f)
-            {
-                var bc = Mix(Rgb(0x081A3C), Rgb(0x1E4C86), Clamp01(0.5f + y * 0.6f));
-                float brim = Clamp01(1f - MathF.Abs(bone + 0.012f) / 0.014f);
-                bc = Mix(bc, Rgb(0x9AD4FF), brim * 0.8f);
-                c = Mix(c, bc, ab); a = Math.Max(a, ab);
-            }
-            return (c.r, c.g, c.b, a);
-        });
-    }
-
-    /// <summary>Vulto nítido do vampiro (pisca por cima do bloco a cada batida).</summary>
-    static float[] VampSharpTex() => Paint(S, (x, y) =>
-    {
-        float vs = VampSilhouette(x, y + 0.05f);
-        float a = Clamp01(0.5f - vs / 0.012f);
-        if (a <= 0f) return default;
-        return (0.04f, 0.08f, 0.16f, a * 0.85f);
-    });
-
-    /// <summary>Mandíbula de gelo: gengiva de gelo escuro em arco, dois caninos grandes e curvos e dentes menores.</summary>
-    static float[] JawTex(bool upper) => Paint(256, (x, y0) =>
-    {
-        float y = upper ? y0 : -y0;                                    // desenhada como a de cima; a de baixo é espelhada
-        const float cyc = -0.98f, r0 = 1.13f, r1 = 1.27f;
-        float r = Len(x, y - cyc), ang = MathF.Atan2(x, y - cyc);      // 0 = topo do arco
-        float gum = MathF.Max(MathF.Max(r0 - r, r - r1 + 0.05f * Sq(ang / 0.8f)), MathF.Abs(ang) - 0.80f);
-        gum = MathF.Max(gum, -(r - r0 - 0.04f * MathF.Abs(MathF.Sin(ang * 22f))));   // borda de baixo serrilhada
-        float teeth = 9f;
-        float[] ta = upper ? new[] { -0.70f, -0.52f, -0.34f, -0.17f, 0f, 0.17f, 0.34f, 0.52f, 0.70f } : new[] { -0.62f, -0.42f, -0.21f, 0f, 0.21f, 0.42f, 0.62f };
-        for (int k = 0; k < ta.Length; k++)
-        {
-            bool canine = upper ? (k == 2 || k == 6) : (k == 1 || k == 5);
-            float len = canine ? (upper ? 0.55f : 0.36f) : (upper ? 0.20f : 0.16f);
-            float wid = canine ? 0.085f : 0.050f;
-            // Eixo do dente: da gengiva para dentro do arco, com curva para o meio.
-            float bx = MathF.Sin(ta[k]) * r0, by = cyc + MathF.Cos(ta[k]) * r0;
-            float dx = -MathF.Sin(ta[k]), dy = -MathF.Cos(ta[k]);
-            float px = x - bx, py = y - by;
-            float along = px * dx + py * dy, side = px * -dy + py * dx;
-            float u = along / len;
-            if (u < -0.05f || u > 1f) continue;
-            float bend = (canine ? 0.10f : 0.03f) * u * u * MathF.Sign(-ta[k] + 1e-4f);
-            float w = wid * (1f - u) + 0.006f;
-            teeth = MathF.Min(teeth, MathF.Abs(side - bend) - w);
-        }
-        float aGum = Cover(gum * 0.5f, 256), aT = Cover(teeth * 0.5f, 256);
-        if (aGum <= 0f && aT <= 0f) return default;
-        var gc = Mix(Rgb(0x081A3C), Rgb(0x24508C), Clamp01((r - r0) / (r1 - r0)));
-        float grim = Clamp01(1f - MathF.Abs(gum + 0.012f) / 0.014f);
-        gc = Mix(gc, Rgb(0x8AD0FF), grim * 0.8f);
-        var tc = Mix(Rgb(0xEAF8FF), Rgb(0x7AB4E8), Clamp01(0.5f + teeth * -6f));
-        float trim = Clamp01(1f - MathF.Abs(teeth + 0.008f) / 0.010f);
-        tc = Mix(tc, Rgb(0x2A5C96), trim * 0.6f);
-        var c = aT > 0f ? Mix(gc, tc, aT) : gc;
-        return (c.r, c.g, c.b, Math.Max(aGum, aT));
-    });
-
-    /// <summary>Cristais de geada crescendo da borda da bola para dentro.</summary>
-    static float[] FrostRimTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        if (r > 0.93f || r < 0.55f) return default;
-        float spikes = MathF.Pow(MathF.Abs(MathF.Cos(ang * 13f + Fbm(x * 3f, y * 3f) * 2f)), 6f);
-        float reach = 0.93f - (0.08f + 0.22f * spikes);
-        float a = Clamp01((r - reach) / 0.04f) * Clamp01((0.93f - r) / 0.02f);
-        float fern = Clamp01(1f - MathF.Abs(Fbm(x * 9f + 1f, y * 9f) - 0.5f) / 0.05f);
-        a *= 0.55f + 0.45f * fern;
-        return (0.92f, 0.98f, 1f, a * 0.85f);
-    });
-
     // ───────── Tempestade: raio vivo, bobinas ─────────
-
-    /// <summary>Vidro escuro do globo de plasma: azul-noite com reflexo e borda clara.</summary>
-    static float[] PlasmaGlassTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        float d = r - 0.94f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float k = r / 0.94f;
-        var c = Mix(Rgb(0x0A0A2A), Rgb(0x1A1A4A), k * k);
-        c = Mix(c, Rgb(0x8A9AFF), Clamp01((k - 0.88f) / 0.10f) * 0.6f);
-        float hl = Clamp01(1f - MathF.Abs(Len(x + 0.08f, y + 0.08f) - 0.70f) / 0.05f) * Clamp01((-x + y) * 1.6f - 0.3f);
-        c = Mix(c, Rgb(0xE8F0FF), hl * 0.55f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.01f) / 0.014f);
-        c = Mix(c, Rgb(0x04041A), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Filamento de plasma (base no centro embaixo, ponta no vidro em cima com um ponto aceso).</summary>
-    static float[] FilamentTex(int seed) => Paint(64, (x, y) =>
-    {
-        float u = Clamp01((y + 0.95f) / 1.9f);
-        float wob = 0.30f * (Fbm(u * 3f + seed, seed * 0.37f) - 0.5f) * 2f * MathF.Sin(u * MathF.PI);
-        float d = MathF.Abs(x - wob);
-        float w = 0.16f + 0.12f * (1f - u);
-        float core = Clamp01(1f - d / w);
-        float glow = MathF.Exp(-d / 0.30f) * 0.6f;
-        float tip = Clamp01(1f - Len(x - wob, (y - 0.86f) * 1.2f) / 0.16f);
-        var c = Mix(Rgb(0x8A5AFF), Rgb(0xF0F0FF), Math.Max(core, tip));
-        return (c.r, c.g, c.b, Clamp01(Math.Max(Math.Max(core, glow), tip)) * Clamp01(u * 5f));
-    });
-
-    /// <summary>Raio de cristal dourado facetado e translúcido.</summary>
-    static float[] BoltCrystalTex(bool polished)
-    {
-        var fx = new[] { 0.28f, 0.10f, 0.30f, -0.05f, -0.18f, 0.05f, -0.15f };
-        var fy = new[] { 0.70f, 0.45f, 0.20f, 0.12f, -0.30f, -0.15f, -0.65f };
-        var fl = new[] { 0.95f, 0.45f, 0.75f, 0.30f, 0.85f, 0.55f, 0.40f };
-        return Paint(S, (x, y) =>
-        {
-            float d = Bolt(x, y);
-            float a = Cover(d, S);
-            if (a <= 0f) return default;
-            int best = 0; float b1 = 9f, b2 = 9f;
-            for (int k = 0; k < fx.Length; k++)
-            {
-                float q = Len(x - fx[k], y - fy[k]);
-                if (q < b1) { b2 = b1; b1 = q; best = k; } else if (q < b2) b2 = q;
-            }
-            float lit = fl[best];
-            var c = Mix(Rgb(0x8A5A08), Rgb(polished ? 0xFFF0A0 : 0xF0D060), lit);
-            float alpha = 0.78f + 0.15f * lit;
-            float edge = Clamp01(1f - (b2 - b1) / 0.016f);
-            c = Mix(c, Rgb(0xFFF8D8), edge * 0.6f);
-            float rim = Clamp01(1f - MathF.Abs(d + 0.010f) / 0.012f);
-            c = Mix(c, Rgb(0x4A2A00), rim * 0.85f);
-            alpha = Math.Max(alpha, rim);
-            float sx = x - 0.20f, sy = y - 0.62f;
-            float star = Clamp01(1f - Len(sx, sy) / 0.035f) + Clamp01(1f - MathF.Abs(sx) / 0.009f) * Clamp01(1f - MathF.Abs(sy) / 0.10f)
-                       + Clamp01(1f - MathF.Abs(sy) / 0.009f) * Clamp01(1f - MathF.Abs(sx) / 0.10f);
-            c = Mix(c, (1f, 1f, 1f), Clamp01(star) * (polished ? 0.9f : 0.6f));
-            return (c.r, c.g, c.b, a * Clamp01(alpha));
-        });
-    }
-
-    /// <summary>Eletricidade dentro do raio: linhas de ruído finas, só no interior.</summary>
-    static float[] BoltVeinTex(int seed) => Paint(S, (x, y) =>
-    {
-        float d = Bolt(x, y);
-        if (d > -0.025f) return default;
-        float n = Fbm(x * 5f + seed, y * 5f - seed * 0.5f);
-        float line = MathF.Abs(n - 0.5f);
-        float core = Clamp01(1f - line / 0.012f);
-        float glow = MathF.Exp(-line / 0.04f) * 0.5f;
-        float a = Clamp01(Math.Max(core, glow)) * Clamp01((-d - 0.025f) / 0.03f);
-        var c = Mix(Rgb(0x6AC8FF), Rgb(0xFFFFFF), core);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Núcleo do raio: brilho branco-azulado por dentro da forma.</summary>
-    static float[] BoltCoreTex() => Paint(S, (x, y) =>
-    {
-        float d = Bolt(x, y);
-        if (d > 0f) return default;
-        float k = Clamp01(-d / 0.10f);
-        var c = Mix(Rgb(0x6AC8FF), Rgb(0xFFFFFF), k);
-        return (c.r, c.g, c.b, Clamp01(k * 1.2f) * 0.9f);
-    });
-
-    /// <summary>Eletricidade correndo pelas bordas do raio (zigue-zague fino com brilho).</summary>
-    static float[] EdgeSparkTex(int seed) => Paint(S, (x, y) =>
-    {
-        float d = Bolt(x, y);
-        float n = (Noise(x * 18f + seed, y * 18f - seed) - 0.5f) * 0.06f;
-        float line = MathF.Abs(d - 0.02f + n);
-        float core = Clamp01(1f - line / 0.008f);
-        float glow = MathF.Exp(-line / 0.03f) * 0.5f;
-        float gate = Clamp01((Noise(x * 4f + seed * 0.3f, y * 4f) - 0.40f) * 4f);      // só em trechos
-        float a = Clamp01(Math.Max(core, glow)) * gate;
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x5AB8FF), Rgb(0xFFFFFF), core);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Relâmpago vertical (de baixo para cima), com galhos; esticado entre dois pontos ao desenhar.</summary>
-    static float[] LightningTex(int seed)
-    {
-        var rng = new Random(seed);
-        var pts = new List<(float x, float y)>();
-        float px = 0f;
-        for (int i = 0; i <= 12; i++)
-        {
-            float y = -0.95f + 1.9f * i / 12f;
-            if (i > 0 && i < 12) px = Math.Clamp(px + ((float)rng.NextDouble() - 0.5f) * 0.55f, -0.55f, 0.55f);
-            else px = 0f;
-            pts.Add((px, y));
-        }
-        var branches = new List<(float, float, float, float)>();
-        for (int b = 0; b < 3; b++)
-        {
-            int i = 3 + rng.Next(6);
-            float bx = pts[i].x + ((float)rng.NextDouble() - 0.5f) * 0.9f, by = pts[i].y + 0.18f;
-            branches.Add((pts[i].x, pts[i].y, bx, by));
-        }
-        return Paint(128, (x, y) =>
-        {
-            float d = 9f;
-            for (int i = 0; i + 1 < pts.Count; i++) d = MathF.Min(d, Seg(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y));
-            float db = 9f;
-            foreach (var (ax, ay, bx, by) in branches) db = MathF.Min(db, Seg(x, y, ax, ay, bx, by));
-            float core = Clamp01(1f - (d - 0.03f) / 0.04f);
-            float bcore = Clamp01(1f - (db - 0.015f) / 0.03f) * 0.8f;
-            float glow = MathF.Exp(-d / 0.18f) * 0.6f + MathF.Exp(-db / 0.10f) * 0.3f;
-            float a = Clamp01(Math.Max(Math.Max(core, bcore), glow));
-            var c = Mix(Rgb(0x4AA8FF), Rgb(0xFFFFFF), Math.Max(core, bcore));
-            return (c.r, c.g, c.b, a);
-        });
-    }
-
-    /// <summary>Bobina de cobre enrolada no meio da bola (faixa de espiras com sombreado cilíndrico).</summary>
-    static float[] CoilBandTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.94f || MathF.Abs(y + 0.05f) > 0.17f) return default;
-        float half = MathF.Sqrt(Math.Max(0f, 0.94f * 0.94f - y * y));
-        float u = x / Math.Max(half, 0.01f);                         // -1..1 através da bola (cilindro)
-        float shade = MathF.Sqrt(Math.Max(0f, 1f - u * u));
-        float wire = 0.5f + 0.5f * MathF.Cos(y * 140f);
-        var c = Mix(Rgb(0x4A2408), Rgb(0xE08A40), shade * (0.55f + 0.45f * wire));
-        c = Mix(c, Rgb(0xFFE0B0), MathF.Pow(Clamp01(shade - 0.2f + u * -0.3f), 6f) * wire * 0.8f);
-        float edge = Clamp01((0.17f - MathF.Abs(y + 0.05f)) / 0.015f);
-        return (c.r, c.g, c.b, edge * Clamp01((0.94f - r) / 0.02f));
-    });
-
-    /// <summary>Brilho azul entre as espiras da bobina (acende com a carga).</summary>
-    static float[] CoilGlowTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.94f || MathF.Abs(y + 0.05f) > 0.19f) return default;
-        float gap = MathF.Pow(0.5f - 0.5f * MathF.Cos(y * 140f), 4f);
-        float band = Clamp01((0.19f - MathF.Abs(y + 0.05f)) / 0.04f);
-        var c = Mix(Rgb(0x4AB0FF), Rgb(0xE8F8FF), gap);
-        return (c.r, c.g, c.b, gap * band * 0.9f * Clamp01((0.94f - r) / 0.02f));
-    });
 
     // Antena de bobina: haste de metal com esfera no topo e anéis em volta, menores para cima.
     static readonly float[] CoilY = { -0.58f, -0.08f, 0.34f }, CoilR = { 0.88f, 0.64f, 0.42f };
     const float CoilK = 0.36f, CoilTube = 0.06f, CoilH = 0.09f;
 
-    static float[] TeslaTex() => Paint(256, (x, y) =>
-    {
-        float rod = Box(x, y + 0.12f, 0.035f, 0.82f);
-        float ball = (Len(x / 0.17f, (y - 0.80f) / 0.08f) - 1f) * 0.08f;
-        float aRod = Cover(MathF.Min(rod, ball) * 0.5f, 256);
-        (float r, float g, float b) cRod;
-        if (ball < 0f)
-        {
-            float sh = Clamp01(1f - Len((x + 0.05f) / 0.17f, (y - 0.82f) / 0.08f));
-            cRod = Mix(Rgb(0x3A4250), Rgb(0xF4F8FF), sh * sh);
-        }
-        else cRod = Mix(Rgb(0x4A5468), Rgb(0xE0E8F4), Clamp01(1f - MathF.Abs(x / 0.04f + 0.35f)));
-        // Anéis com espessura (cilindros curtos): parede de dentro ciano visível atrás,
-        // metal prateado na frente e aro claro em cima. Metade de trás atrás da haste.
-        (float r, float g, float b) cBack = default, cFront = default; float aBack = 0f, aFront = 0f;
-        for (int k = 0; k < CoilY.Length; k++)
-        {
-            float R = CoilR[k];
-            for (int st = 0; st <= 6; st++)
-            {
-                float hh = CoilH * R * st / 6f;
-                float yy = (y - CoilY[k] + hh) / CoilK;
-                float q = Len(x, yy) - R;
-                float d = (MathF.Abs(q) - CoilTube) * CoilK * 1.4f;
-                float a = Cover(d * 0.5f, 256);
-                if (a <= 0f) continue;
-                bool back = yy > 0f;
-                float top = st == 0 ? 1f : 0f;
-                float u = Clamp01(MathF.Abs(x) / R);
-                (float r, float g, float b) c = back
-                    ? Mix(Rgb(0x0E6A80), Rgb(0x48F0FF), Clamp01(0.3f + 0.7f * (1f - u)))              // face interna ciano
-                    : Mix(Rgb(0x5A6274), Rgb(0xF2F6FC), Clamp01(0.85f - u * 0.7f + (x < 0 ? 0.15f : -0.1f)));   // metal
-                if (top > 0f) c = Mix(c, Rgb(0xFFFFFF), 0.55f);
-                float rim = Clamp01(1f - MathF.Abs(d + 0.005f) / 0.007f);
-                c = Mix(c, Rgb(0x1A2030), rim * 0.6f);
-                if (back) { if (a >= aBack) { cBack = c; aBack = a; } }
-                else if (a >= aFront || st == 0) { cFront = c; aFront = Math.Max(aFront, a); }
-            }
-        }
-        float A = aBack; var C = cBack;
-        if (aRod > 0f) { C = A > 0f ? Mix(C, cRod, aRod) : cRod; A = Math.Max(A, aRod); }
-        if (aFront > 0f) { C = A > 0f ? Mix(C, cFront, aFront) : cFront; A = Math.Max(A, aFront); }
-        return A <= 0f ? default : (C.r, C.g, C.b, A);
-    });
-
-    /// <summary>Brilho ciano de um anel da bobina (acende em sequência, subindo).</summary>
-    static float[] CoilRingGlow(int k) => Paint(256, (x, y) =>
-    {
-        float q = Len(x, (y - CoilY[k]) / CoilK) - CoilR[k];
-        float d = MathF.Abs(q);
-        float core = Clamp01(1f - d / (CoilTube * 0.7f));
-        float glow = MathF.Exp(-d / 0.10f) * 0.6f;
-        var c = Mix(Rgb(0x30D8F0), Rgb(0xF0FFFF), core);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(core * 0.9f, glow)));
-    });
-
-    /// <summary>Onda de choque elétrica (anel azul irregular).</summary>
-    static float[] ElectricRingTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float wob = 0.03f * MathF.Sin(ang * 23f) + 0.02f * MathF.Sin(ang * 51f);
-        float line = MathF.Abs(r - 0.86f - wob);
-        float core = Clamp01(1f - line / 0.012f);
-        float glow = MathF.Exp(-line / 0.05f) * 0.5f;
-        var c = Mix(Rgb(0x4AA8FF), Rgb(0xFFFFFF), core);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(core, glow)));
-    });
-
     // ───────── Caos: bola de energia rúnica ─────────
 
     static float OrbShape(float x, float y) => Len(x, y) - 0.62f;
 
-    /// <summary>Esfera de energia: interior escuro, borda violeta acesa e reflexo.</summary>
-    static float[] RuneOrbTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        float d = r - 0.62f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float k = r / 0.62f;
-        var c = Mix(Rgb(0x06010F), Rgb(0x2A0858), k * k);
-        c = Mix(c, Rgb(polished ? 0xC88AFF : 0xA868F0), Clamp01((k - 0.84f) / 0.14f));
-        float rim = Clamp01(1f - MathF.Abs(d + 0.006f) / 0.008f);
-        c = Mix(c, Rgb(0x2A0850), rim * 0.8f);
-        float hl = Clamp01(1f - MathF.Abs(Len(x + 0.05f, y + 0.05f) - 0.48f) / 0.04f) * Clamp01((-x + y) * 2f - 0.4f);
-        c = Mix(c, Rgb(0xF4E8FF), hl * (polished ? 0.45f : 0.3f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Energia da esfera: redemoinho de fumaça de luz violeta, recortado no círculo.</summary>
-    static float[] OrbEnergy(float seed) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.60f) return default;
-        float ang = MathF.Atan2(y, x), sw = ang + r * 4.5f;
-        float n = Fbm(MathF.Cos(sw) * (1.4f + r * 3f) + seed, MathF.Sin(sw) * (1.4f + r * 3f) - seed);
-        float k = Clamp01((n - 0.40f) * 2.6f);
-        float edge = Clamp01((0.60f - r) / 0.10f);
-        var c = Mix(Rgb(0x5A14C8), Rgb(0xD898FF), Clamp01(k * 1.3f - 0.2f));
-        c = Mix(c, Rgb(0xFFF0FF), Clamp01(k - 0.85f) * 3f);
-        return (c.r, c.g, c.b, Clamp01(k * 1.1f) * edge);
-    });
-
-    /// <summary>Fenda no espaço: rasgo escuro em lente, com borda violeta acesa e serrilhada.</summary>
-    static float[] RiftTex() => Paint(64, (x, y) =>
-    {
-        float jag = 0.06f * MathF.Sin(x * 23f) + 0.04f * MathF.Sin(x * 41f + 1f);
-        float h = 0.42f * Clamp01(1f - x * x) + jag * (1f - x * x);
-        float d = MathF.Abs(y) - h;
-        float core = Cover(d * 0.6f, 64);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.02f) / 0.10f);
-        float glow = MathF.Exp(-Math.Max(d, 0f) / 0.22f) * 0.8f * Clamp01(1f - MathF.Abs(x));
-        if (core <= 0f && rim <= 0f && glow <= 0.01f) return default;
-        var c = Mix(Rgb(0x10001E), Rgb(0xC060FF), Math.Max(rim, glow * (1f - core)));
-        c = Mix(c, Rgb(0xFFE8FF), Clamp01(rim - 0.6f) * 2f);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(core, Math.Max(rim, glow))));
-    });
-
-    /// <summary>Núcleo de plasma: brilho violeta com filamentos, mais claro no centro.</summary>
-    static float[] PlasmaTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.62f) return default;
-        float n = Fbm(x * 3.5f + 2f, y * 3.5f - 1f);
-        float fil = Clamp01(1f - MathF.Abs(n - 0.5f) / 0.06f);
-        float core = Clamp01(1f - r / 0.55f);
-        float a = Clamp01(core * core * 0.9f + fil * 0.6f * core) * Clamp01((0.62f - r) / 0.08f);
-        var c = Mix(Rgb(0x7A28E0), Rgb(0xE8B8FF), Clamp01(core * core + fil * 0.4f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Redemoinho de energia dentro da esfera (braços em espiral).</summary>
-    static float[] OrbSwirlTex(float seed, float twist) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.60f) return default;
-        float ang = MathF.Atan2(y, x);
-        float sp = ang + r * twist * 3f;
-        float arms = MathF.Pow(Math.Max(0f, MathF.Sin(sp * 2f + seed)), 4f);
-        float n = Fbm(x * 4f + seed, y * 4f);
-        float a = arms * (0.5f + 0.5f * n) * Clamp01((0.60f - r) / 0.08f) * Clamp01(r / 0.15f);
-        var c = Mix(Rgb(0x8A3AF0), Rgb(0xF0D8FF), arms);
-        return (c.r, c.g, c.b, Clamp01(a * 1.3f));
-    });
-
-    /// <summary>Runa do caos original: haste com gancho em cima, dois cortes cruzados e três pontos.</summary>
-    static List<(float, float, float, float)> ChaosRune()
-    {
-        var l = new List<(float, float, float, float)>
-        {
-            (0f, -0.36f, 0f, 0.28f),
-            (-0.20f, 0.10f, 0.18f, -0.14f), (0.20f, 0.10f, -0.18f, -0.14f),
-            (-0.10f, -0.36f, 0.10f, -0.36f),
-        };
-        Arc(l, 0.10f, 0.28f, 0.10f, 180f, 20f, 8);           // gancho no alto
-        foreach (var (px, py) in new[] { (-0.24f, 0.24f), (0.24f, 0.24f), (0f, 0.46f) })
-            l.Add((px - 0.01f, py, px + 0.01f, py));
-        return l;
-    }
-
-    /// <summary>Elo de corrente de magia (luz violeta: núcleo claro e brilho em volta).</summary>
-    static float[] MagicLink(bool face) => Paint(64, (x, y) =>
-    {
-        float d = face
-            ? MathF.Abs(Len(x / 1.0f, y / 0.68f) * 0.68f - 0.46f) - 0.12f
-            : Box(x, y, 0.80f, 0.30f) - 0.12f;
-        float core = Cover(d * 0.5f, 64);
-        float glow = MathF.Exp(-Math.Max(d, 0f) / 0.10f) * 0.6f;
-        var c = Mix(Rgb(0x9A40FF), Rgb(0xF8E8FF), Clamp01(-d / 0.08f));
-        return (c.r, c.g, c.b, Clamp01(Math.Max(core, glow)));
-    });
-
     // ───────── Caos: gárgula demoníaca (criatura original) ─────────
-
-    static float GarHead(float x, float y)
-    {
-        float ax = MathF.Abs(x);
-        float skull = Len(x / 0.44f, (y - 0.10f) / 0.40f) - 1f; skull *= 0.40f;          // cabeça arredondada
-        float cheek = Box(x, y + 0.18f, 0.44f, 0.12f) - 0.08f;                         // maçãs salientes
-        float ears = Poly(ax, y, 0.40f, 0.26f, 0.44f, -0.02f, 0.82f, 0.42f);           // orelhas pontudas para fora
-        return MathF.Min(SMin(skull, cheek, 0.10f), ears);
-    }
-
-    static float GarJaw(float x, float y)
-        => SMin(Box(x, y + 0.48f, 0.30f, 0.10f) - 0.08f, Len(x / 1.6f, y + 0.62f) - 0.10f, 0.08f);
-
-    /// <summary>Forma completa (cabeça + mandíbula fechada) para buraco, sombra e brilho.</summary>
-    static float GargoyleShape(float x, float y) => SMin(MathF.Max(GarHead(x, y), -(y + 0.36f)), GarJaw(x, y), 0.06f);
-
-    /// <summary>Pedra roxa escura entalhada: volume, granulado, trincas e arestas de cinzel.</summary>
-    static (float r, float g, float b) GarStone(float x, float y, float d, bool polished)
-    {
-        float k = Clamp01(-d / 0.20f);
-        float lit = Clamp01(0.40f + 0.35f * (-x * 0.6f + y * 0.5f) + 0.30f * k);
-        var c = Mix(Rgb(0x12081C), Rgb(polished ? 0x6A4A8E : 0x54386F), lit);
-        float grain = Noise(x * 40f, y * 40f);
-        c = Mix(c, Rgb(0x0A0410), (grain - 0.5f) * 0.25f + 0.1f);
-        float crack = Clamp01(1f - MathF.Abs(Fbm(x * 4f + 9f, y * 4f - 3f) - 0.5f) / 0.012f) * Clamp01(-d / 0.05f);
-        c = Mix(c, Rgb(0x06020A), crack * 0.7f);
-        return c;
-    }
-
-    /// <summary>Rosto da gárgula (até a linha da boca): testa franzida em V, órbitas fundas, focinho, presas de cima.</summary>
-    static float[] GargoyleTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        float d = MathF.Max(GarHead(x, y), -(y + 0.36f));
-        // Presas de cima (saem da linha da boca para baixo).
-        float fang = MathF.Min(Poly(ax, y, 0.14f, -0.34f, 0.22f, -0.34f, 0.17f, -0.54f), Poly(ax, y, 0.02f, -0.34f, 0.08f, -0.34f, 0.05f, -0.42f));
-        float aF = Clamp01(0.5f - fang / 0.008f);
-        float a = Cover(d, S);
-        if (a <= 0f && aF <= 0f) return default;
-        var c = GarStone(x, y, d, polished);
-        // Sobrancelha pesada em V (testa franzida): faixa clara em cima, sombra embaixo.
-        float browY = 0.20f - 0.22f * MathF.Max(0f, 0.30f - ax) / 0.30f * 0.6f - 0.10f * Clamp01(ax / 0.3f);
-        float brow = y - (0.17f + 0.20f * Clamp01((0.30f - ax) / 0.30f) * -0.4f - 0.05f * ax);
-        float browBand = Clamp01(1f - MathF.Abs(brow - 0.03f) / 0.035f) * Clamp01((0.40f - ax) / 0.08f);
-        c = Mix(c, Rgb(0x8A6AB0), browBand * 0.45f);
-        // Órbitas: amêndoas inclinadas para baixo no meio (cara de bravo), bem escuras.
-        float ex = ax - 0.17f, ey = y - 0.06f - (ax - 0.17f) * 0.35f;
-        float eye = Len(ex / 0.12f, ey / 0.055f) - 1f;
-        if (eye < 0.15f) c = Mix(c, Rgb(0x04000A), Clamp01(0.5f - eye / 0.15f) * 0.95f);
-        // Focinho largo com narinas.
-        float snout = Box(x, y + 0.14f, 0.12f, 0.08f) - 0.05f;
-        c = Mix(c, Rgb(0x6A4A8C), Clamp01(1f - MathF.Abs(snout + 0.02f) / 0.02f) * 0.4f);
-        float nost = Len((ax - 0.055f) / 0.035f, (y + 0.17f) / 0.022f) - 1f;
-        if (nost < 0f) c = Mix(c, Rgb(0x040008), 0.95f);
-        // Rugas do rosnado ao lado do focinho.
-        float wr = Clamp01(1f - MathF.Abs(Len(ax - 0.30f, y + 0.08f) - 0.14f) / 0.012f) * Clamp01((0.30f - ax) / 0.1f) * Clamp01((y + 0.30f) / 0.1f);
-        c = Mix(c, Rgb(0x08040E), wr * 0.6f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.008f) / 0.010f);
-        c = Mix(c, Rgb(0x05010A), rim * 0.9f);
-        var tc = Mix(Rgb(0xEDE4D0), Rgb(0x9C8C70), Clamp01((-0.34f - y) / 0.2f));
-        if (aF > 0f) c = a > 0f ? Mix(c, tc, aF) : tc;
-        return (c.r, c.g, c.b, Math.Max(a, aF));
-    });
-
-    /// <summary>Mandíbula da gárgula (desce quando ela rosna/ruge), com presas para cima.</summary>
-    static float[] GargoyleJawTex() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        float d = MathF.Max(GarJaw(x, y), y + 0.36f);
-        float fang = MathF.Min(Poly(ax, y, 0.20f, -0.40f, 0.27f, -0.40f, 0.24f, -0.27f), Poly(ax, y, 0.06f, -0.40f, 0.12f, -0.40f, 0.09f, -0.33f));
-        float aF = Clamp01(0.5f - fang / 0.008f);
-        float a = Cover(d, S);
-        if (a <= 0f && aF <= 0f) return default;
-        var c = GarStone(x, y + 0.3f, d, false);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.008f) / 0.010f);
-        c = Mix(c, Rgb(0x05010A), rim * 0.9f);
-        var tc = Mix(Rgb(0xEDE4D0), Rgb(0x9C8C70), Clamp01((y + 0.40f) / 0.13f));
-        if (aF > 0f) c = a > 0f ? Mix(c, tc, aF) : tc;
-        return (c.r, c.g, c.b, Math.Max(a, aF));
-    });
-
-    /// <summary>Chifres de pedra saindo do alto da cabeça e varrendo para trás e para fora.</summary>
-    static float[] GargoyleHornsTex() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        float best = 9f, bu = 0f;
-        for (int i = 0; i < 14; i++)
-        {
-            float u0 = i / 14f, u1 = (i + 1) / 14f;
-            float x0 = 0.18f + 0.40f * MathF.Sin(u0 * 1.9f), y0 = 0.36f + 0.50f * u0 * u0 + 0.10f * MathF.Sin(u0 * 3f);
-            float x1 = 0.18f + 0.40f * MathF.Sin(u1 * 1.9f), y1 = 0.36f + 0.50f * u1 * u1 + 0.10f * MathF.Sin(u1 * 3f);
-            float dd = Seg(ax, y, x0, y0, x1, y1) - (0.10f * (1f - u0) + 0.012f);
-            if (dd < best) { best = dd; bu = u0; }
-        }
-        float a = Cover(best * 0.6f, S);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x2A1A36), Rgb(0xB8A0D0), Clamp01(0.2f + bu * 0.8f));
-        float ring = 0.5f + 0.5f * MathF.Sin(bu * 60f);
-        c = Mix(c, Rgb(0x0A0410), ring * 0.3f * (1f - bu));
-        float rim = Clamp01(1f - MathF.Abs(best + 0.008f) / 0.010f);
-        c = Mix(c, Rgb(0x05010A), rim * 0.85f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Olhos de fogo roxo da gárgula (amêndoas bravas, núcleo claro).</summary>
-    static float[] GargoyleEyesTex() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        float ex = ax - 0.17f, ey = y - 0.06f + 0.035f - (ax - 0.17f) * 0.35f;
-        float eye = Len(ex / 0.10f, ey / 0.040f) - 1f;
-        float glow = Clamp01(1f - Len(ex / 0.28f, ey / 0.16f));
-        float core = Cover(eye * 0.05f, S);
-        var c = Mix(Rgb(0xB050FF), Rgb(0xFFF0FF), Clamp01(core * (1f - Len(ex / 0.06f, ey / 0.025f) * 0.5f)));
-        return (c.r, c.g, c.b, Math.Max(core, glow * glow));
-    });
-
-    /// <summary>Interior da boca: escuro com brasa roxa no fundo.</summary>
-    static float[] MouthInTex() => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y * 1.2f);
-        float a = Cover((r - 0.92f) * 0.5f, 64);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0xC060FF), Rgb(0x0A0210), Clamp01(r));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Bola de fogo roxa (labaredas saindo em todas as direções).</summary>
-    static float[] FireBallTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float n = Fbm(MathF.Cos(ang) * 2.5f + 3f, MathF.Sin(ang) * 2.5f - 2f);
-        float edge = 0.55f + 0.35f * n;
-        float k = Clamp01((edge - r) / edge);
-        if (k <= 0f) return default;
-        var c = Mix(Rgb(0x6A1AC0), Rgb(0xFFE0FF), k * k);
-        return (c.r, c.g, c.b, Clamp01(k * 2.2f) * (0.7f + 0.3f * n));
-    });
 
     /// <summary>Faíscas violeta estalando na superfície da bola.</summary>
     static float[] ChaosSparksTex() => Paint(S, (x, y) =>
@@ -5003,302 +3607,6 @@ internal static class GemArt
         return (c.r, c.g, c.b, a * Clamp01((0.92f - r) / 0.03f));
     });
 
-    /// <summary>Fumaça em bolinha (sai das narinas).</summary>
-    static float[] PuffTex() => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y);
-        float n = Fbm(x * 3f + 1f, y * 3f);
-        float a = Clamp01(1f - r) * (0.5f + 0.5f * n);
-        return (0.55f, 0.45f, 0.65f, a * a * 0.9f);
-    });
-
-    /// <summary>Chama cristalizada: base arredondada, língua alta no meio e duas laterais.</summary>
-    static float FlameCrystal(float x, float y)
-    {
-        float body = Len(x / 0.95f, y + 0.26f) - 0.56f;
-        float mid = Poly(x, y, -0.32f, 0.0f, 0.32f, 0.0f, 0.04f, 0.94f);
-        float l = Poly(x, y, -0.58f, -0.15f, -0.08f, 0.10f, -0.48f, 0.66f);
-        float r = Poly(x, y, 0.58f, -0.15f, 0.08f, 0.10f, 0.50f, 0.60f);
-        return SMin(SMin(body, mid, 0.14f), MathF.Min(l, r), 0.10f);
-    }
-
-    /// <summary>Vulto da cabeça de demônio: chifres longos curvados, juba desgrenhada, focinho.</summary>
-    static float DemonHead(float x0, float y0)
-    {
-        const float k = 1.15f;
-        float x = x0 / k, y = y0 / k;
-        float ax = MathF.Abs(x);
-        float head = Len(x / 0.17f, (y + 0.06f) / 0.20f) - 1f;
-        float snout = Box(x, y + 0.24f, 0.10f, 0.07f) - 0.04f;
-        float ang = MathF.Atan2(y + 0.10f, x), rr = Len(x, y + 0.10f);
-        float mane = rr - (0.30f + 0.06f * MathF.Abs(MathF.Sin(ang * 9f)) + 0.03f * MathF.Sin(ang * 23f));
-        mane = MathF.Max(mane, y - 0.08f);                                   // juba só dos lados e embaixo
-        // Chifres: saem da cabeça para fora, descem um pouco e sobem curvando.
-        float horn = 9f;
-        for (int i = 0; i < 12; i++)
-        {
-            float u0 = i / 12f, u1 = (i + 1) / 12f;
-            float hx0 = 0.12f + 0.22f * MathF.Sin(u0 * 2.2f), hy0 = 0.06f - 0.04f * MathF.Sin(u0 * 3f) + 0.40f * u0 * u0;
-            float hx1 = 0.12f + 0.22f * MathF.Sin(u1 * 2.2f), hy1 = 0.06f - 0.04f * MathF.Sin(u1 * 3f) + 0.40f * u1 * u1;
-            horn = MathF.Min(horn, Seg(ax, y, hx0, hy0, hx1, hy1) - (0.05f * (1f - u0) + 0.010f));
-        }
-        float d = MathF.Min(MathF.Min(head * 0.17f, snout), MathF.Min(mane, horn));
-        return d * k;
-    }
-
-    /// <summary>Cristal de chama roxo, facetado e translúcido, com o vulto do demônio dentro.</summary>
-    static float[] ChaosCrystalTex(bool polished)
-    {
-        var fx = new[] { -0.22f, 0.20f, 0.02f, -0.40f, 0.40f, -0.12f, 0.18f, 0.00f, -0.30f, 0.32f };
-        var fy = new[] { 0.40f, 0.42f, 0.70f, 0.05f, 0.02f, -0.30f, -0.34f, -0.65f, -0.58f, -0.55f };
-        var fl = new[] { 0.95f, 0.55f, 0.85f, 0.80f, 0.35f, 0.70f, 0.40f, 0.30f, 0.65f, 0.25f };
-        return Paint(S, (x, y) =>
-        {
-            float d = FlameCrystal(x, y);
-            float a = Cover(d, S);
-            if (a <= 0f) return default;
-            int best = 0; float b1 = 9f, b2 = 9f;
-            for (int k = 0; k < fx.Length; k++)
-            {
-                float q = Len(x - fx[k], y - fy[k]);
-                if (q < b1) { b2 = b1; b1 = q; best = k; } else if (q < b2) b2 = q;
-            }
-            float lit = fl[best];
-            var c = Mix(Rgb(0x3A0E6A), Rgb(polished ? 0xC890F8 : 0xA868E8), lit);
-            float alpha = 0.50f + 0.25f * lit;
-            // Vulto do demônio, borrado pelo cristal.
-            float vs = DemonHead(x, y + 0.02f);
-            float sh = Clamp01(0.5f - vs / 0.02f);
-            c = Mix(c, Rgb(0x080110), sh * 0.92f);
-            alpha = Math.Max(alpha, sh * 0.95f);
-            float edge = Clamp01(1f - (b2 - b1) / 0.018f);
-            c = Mix(c, Rgb(0xF2DCFF), edge * 0.5f);
-            alpha = Math.Max(alpha, edge * 0.85f);
-            float rim = Clamp01(1f - MathF.Abs(d + 0.010f) / 0.014f);
-            c = Mix(c, Rgb(0xF0D0FF), rim * 0.85f);
-            alpha = Math.Max(alpha, rim);
-            float sx = x + 0.20f, sy = y - 0.40f;
-            float star = Clamp01(1f - Len(sx, sy) / 0.035f) + Clamp01(1f - MathF.Abs(sx) / 0.009f) * Clamp01(1f - MathF.Abs(sy) / 0.10f)
-                       + Clamp01(1f - MathF.Abs(sy) / 0.009f) * Clamp01(1f - MathF.Abs(sx) / 0.10f);
-            c = Mix(c, (1f, 1f, 1f), Clamp01(star) * (polished ? 0.9f : 0.6f));
-            return (c.r, c.g, c.b, a * Clamp01(alpha));
-        });
-    }
-
-    /// <summary>Fogo roxo dentro do cristal (labaredas subindo, mais forte embaixo e atrás do vulto).</summary>
-    static float[] FlameInside(float seed) => Paint(S, (x, y) =>
-    {
-        float d = FlameCrystal(x, y) + 0.04f;
-        if (d > 0f) return default;
-        float n = Fbm(x * 3.2f + seed, y * 2.2f - seed * 0.5f);
-        float tongues = Clamp01((n - 0.35f) * 2.2f) * Clamp01(0.9f - (y + 0.6f) * 0.6f);
-        float a = Clamp01(tongues * 0.9f) * Clamp01(-d / 0.06f) * Clamp01(DemonHead(x, y + 0.02f) / 0.03f + 0.3f);
-        var c = Mix(Rgb(0x8A2AE0), Rgb(0xFFD0FF), Clamp01(tongues * 1.2f - 0.2f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Olhos acesos do vulto (fenda brilhante com brilho em volta).</summary>
-    static float[] DemonEyesTex() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x), yy = y + 0.02f;
-        float ex = ax - 0.065f, ey = yy + 0.02f - ex * 0.45f;
-        float eye = Len(ex / 0.045f, ey / 0.016f) - 1f;
-        float glow = Clamp01(1f - Len(ex / 0.14f, ey / 0.07f));
-        float core = Cover(eye * 0.04f, S);
-        var c = Mix(Rgb(0xC050FF), Rgb(0xFFF0FF), core);
-        return (c.r, c.g, c.b, Math.Max(core, glow * glow * 0.85f));
-    });
-
-    /// <summary>Asa de penas em silhueta (preta sólida, pontas das penas recortadas, contorno roxo).</summary>
-    static float[] ShadowWingTex(float side)
-    {
-        // Contorno: borda de ataque (ombro, cotovelo, pulso, ponta) e borda de trás com as pontas das penas.
-        var v = new List<float> { -0.92f, -0.12f, -0.55f, 0.45f, -0.05f, 0.84f, 0.92f, 0.95f };
-        const int n = 11;
-        for (int i = 0; i <= n; i++)
-        {
-            float u = i / (float)n;
-            // Curva de trás: da ponta até perto do corpo, caindo em arco.
-            float bx = 0.92f + (-0.80f - 0.92f) * u, by = 0.95f + (-0.62f - 0.95f) * u - 0.28f * MathF.Sin(u * MathF.PI);
-            if (i > 0) { v.Add(bx); v.Add(by); }                            // ponta da pena (a primeira é a própria ponta da asa)
-            if (i < n)
-            {
-                float u2 = (i + 0.5f) / n;
-                float nx = 0.92f + (-0.80f - 0.92f) * u2, ny = 0.95f + (-0.62f - 0.95f) * u2 - 0.28f * MathF.Sin(u2 * MathF.PI);
-                float px = nx + (-0.05f - nx) * 0.24f, py = ny + (0.80f - ny) * 0.24f;   // reentrância entre penas (puxa para o pulso)
-                v.Add(px); v.Add(py);
-            }
-        }
-        var pv = v.ToArray();
-        return Paint(256, (x0, y) =>
-        {
-            float x = x0 * side;
-            float body = PolyN(x, y, pv);
-            float a = Cover(body * 0.6f, 256);
-            if (a <= 0f) return default;
-            var c = Mix(Rgb(0x040208), Rgb(0x140C20), Clamp01(0.5f + y * 0.6f));
-            float rim = Clamp01(1f - MathF.Abs(body + 0.012f) / 0.018f);
-            c = Mix(c, Rgb(0xA060F0), rim * 0.9f);
-            // Linhas finas das penas, irradiando do pulso.
-            float ang = MathF.Atan2(y - 0.80f, x + 0.05f);
-            float kk = ang / MathF.PI * 22f;
-            float line = Clamp01(1f - MathF.Abs(kk - MathF.Round(kk)) / 0.08f) * Clamp01((Len(x + 0.05f, y - 0.80f) - 0.35f) * 3f) * (1f - rim);
-            c = Mix(c, Rgb(0x2E1E44), line * 0.7f);
-            return (c.r, c.g, c.b, a);
-        });
-    }
-
-    /// <summary>Caveira de demônio (crânio + maxilar com presas; a mandíbula de baixo é separada).</summary>
-    static float DemonSkullShape(float x, float y)
-    {
-        float jaw = Box(x, y + 0.50f, 0.24f, 0.07f) - 0.05f;           // mandíbula fechada (para buraco e sombra)
-        return SMin(DemonCranium(x, y), jaw, 0.08f);
-    }
-
-    static float DemonCranium(float x, float y)
-    {
-        float cran = Len(x / 0.98f, (y - 0.16f) / 0.92f) - 0.50f;
-        float cheek = Box(x, y + 0.14f, 0.36f, 0.10f) - 0.06f;
-        float maxilla = Box(x, y + 0.30f, 0.25f, 0.08f) - 0.05f;
-        return SMin(SMin(cran, cheek, 0.10f), maxilla, 0.08f);
-    }
-
-    /// <summary>Obsidiana roxa polida: sombreado de volume, brilho especular e trincas com fogo roxo.</summary>
-    static (float r, float g, float b) Obsidian(float x, float y, float d, bool polished)
-    {
-        float k = Clamp01(-d / 0.22f);
-        float nz = MathF.Sqrt(Math.Max(0f, 1f - Sq(1f - k)));
-        float lit = Clamp01(0.45f + 0.55f * (-x * 0.5f + y * 0.6f) * (1f - nz) + 0.35f * nz);
-        var c = lit < 0.5f ? Mix(Rgb(0x06020A), Rgb(0x1E0C30), lit * 2f) : Mix(Rgb(0x1E0C30), Rgb(polished ? 0x5E3A8A : 0x4A2A70), (lit - 0.5f) * 2f);
-        float spec = MathF.Pow(Clamp01(1f - Len(x + 0.22f, y - 0.42f) / 0.20f), 2f);
-        c = Mix(c, Rgb(0xE8D8FF), spec * (polished ? 0.6f : 0.4f));
-        float crack = Clamp01(1f - MathF.Abs(Fbm(x * 4.5f + 6f, y * 4.5f - 1f) - 0.5f) / 0.018f) * Clamp01(-d / 0.05f);
-        c = Mix(c, Rgb(0xD070FF), crack * 0.8f);
-        return c;
-    }
-
-    static float[] DemonSkullTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float d = DemonCranium(x, y);
-        float a = Cover(d, S);
-        // Dentes de cima e presas (creme), na base do maxilar.
-        float teeth = 9f;
-        for (int k = -2; k <= 2; k++)
-        {
-            float tx = k * 0.075f;
-            bool fang = k == -2 || k == 2;
-            float len = fang ? 0.20f : 0.06f, hw = fang ? 0.034f : 0.024f;
-            teeth = MathF.Min(teeth, Poly(x, y, tx - hw, -0.32f, tx + hw, -0.32f, tx * (fang ? 0.9f : 1f), -0.32f - len));
-        }
-        float aT = Clamp01(0.5f - teeth / 0.008f);
-        if (a <= 0f && aT <= 0f) return default;
-        var c = Obsidian(x, y, d, polished);
-        float ax = MathF.Abs(x);
-        // Órbitas angulosas (bravas), fundas, com brasa no fundo.
-        float eye = Poly(ax, y, 0.04f, 0.04f, 0.27f, 0.20f, 0.20f, -0.05f);
-        eye = SMin(eye, Len(ax - 0.17f, y - 0.06f) - 0.09f, 0.04f);
-        if (eye < 0.012f)
-        {
-            float depth = Clamp01(-eye / 0.06f);
-            var hole = Mix(Rgb(0x1A0624), Rgb(0x020004), depth);
-            hole = Mix(hole, Rgb(0x9A30E0), Clamp01(1f - Len(ax - 0.15f, y - 0.01f) / 0.07f) * 0.6f);
-            c = Mix(c, hole, Clamp01(0.5f - eye / 0.012f));
-        }
-        float nose = Poly(ax, y, 0f, -0.06f, 0.06f, -0.17f, 0f, -0.20f);
-        if (nose < 0.01f) c = Mix(c, Rgb(0x050008), Clamp01(0.5f - nose / 0.01f));
-        float brow = Clamp01(1f - MathF.Abs(y - 0.23f + (ax - 0.15f) * 0.55f) / 0.025f) * Clamp01(1f - MathF.Abs(ax - 0.17f) / 0.14f);
-        c = Mix(c, Rgb(0xB890E8), brow * 0.35f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.008f) / 0.010f);
-        c = Mix(c, Rgb(0x06000C), rim * 0.85f);
-        var tc = Mix(Rgb(0xF4ECD8), Rgb(0xA89878), Clamp01((-0.33f - y) / 0.16f));
-        if (aT > 0f) c = a > 0f ? Mix(c, tc, aT) : tc;
-        return (c.r, c.g, c.b, Math.Max(a, aT));
-    });
-
-    static float[] DemonJawTex() => Paint(S, (x, y) =>
-    {
-        float d = Poly(x, y, -0.27f, -0.42f, 0.27f, -0.42f, 0f, -0.66f) - 0.04f;
-        d = SMin(d, Box(x, y + 0.47f, 0.22f, 0.05f) - 0.03f, 0.05f);
-        float a = Cover(d, S);
-        float teeth = 9f;
-        for (int k = -2; k <= 2; k++)
-        {
-            float tx = k * 0.07f;
-            bool fang = k == -2 || k == 2;
-            float len = fang ? 0.15f : 0.05f, hw = fang ? 0.030f : 0.022f;
-            teeth = MathF.Min(teeth, Poly(x, y, tx - hw, -0.42f, tx + hw, -0.42f, tx, -0.42f + len));
-        }
-        float aT = Clamp01(0.5f - teeth / 0.008f);
-        if (a <= 0f && aT <= 0f) return default;
-        var c = Obsidian(x, y + 0.3f, d, false);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.008f) / 0.010f);
-        c = Mix(c, Rgb(0x06000C), rim * 0.85f);
-        var tc = Mix(Rgb(0xF4ECD8), Rgb(0xA89878), Clamp01((y + 0.42f) / 0.13f));
-        if (aT > 0f) c = a > 0f ? Mix(c, tc, aT) : tc;
-        return (c.r, c.g, c.b, Math.Max(a, aT));
-    });
-
-    /// <summary>Chifres creme, longos e curvados (saem das têmporas, abrem para fora e sobem).</summary>
-    static float[] DemonHornsTex()
-    {
-        var pts = new List<(float x, float y)>();
-        for (int i = 0; i <= 24; i++)
-        {
-            float u = i / 24f;
-            // Sai da têmpora, vai para fora e para baixo, curva e sobe com a ponta para dentro.
-            float x = 0.34f + 0.42f * MathF.Sin(u * 2.2f) - 0.10f * u * u;
-            float y = 0.30f - 0.10f * MathF.Sin(u * 3.0f) + 0.62f * u * u;
-            pts.Add((x, y));
-        }
-        return Paint(S, (x0, y) =>
-        {
-            float x = MathF.Abs(x0);
-            float best = 9f, bu = 0f;
-            for (int i = 0; i + 1 < pts.Count; i++)
-            {
-                float u = i / (float)(pts.Count - 1);
-                float w = 0.085f * (1f - u) + 0.012f;
-                float dd = Seg(x, y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) - w;
-                if (dd < best) { best = dd; bu = u; }
-            }
-            float a = Cover(best * 0.6f, S);
-            if (a <= 0f) return default;
-            var c = Mix(Rgb(0x6A5A44), Rgb(0xF2E8D2), Clamp01(0.3f + bu * 0.9f));
-            float ring = 0.5f + 0.5f * MathF.Sin(bu * 70f);
-            c = Mix(c, Rgb(0x8A7A60), ring * 0.25f * (1f - bu));
-            float rim = Clamp01(1f - MathF.Abs(best + 0.008f) / 0.010f);
-            c = Mix(c, Rgb(0x2A2014), rim * 0.8f);
-            return (c.r, c.g, c.b, a);
-        });
-    }
-
-    /// <summary>Labareda roxa saindo da órbita (base embaixo).</summary>
-    static float[] EyeFlameTex(float seed) => Paint(64, (x, y) =>
-    {
-        float u = Clamp01((y + 0.9f) / 1.8f);
-        float wob = 0.18f * MathF.Sin(u * 5f + seed) * u;
-        float w = 0.55f * MathF.Pow(1f - u, 0.8f) * (0.8f + 0.4f * Fbm(u * 3f + seed, seed));
-        float k = MathF.Abs(x - wob) / Math.Max(w, 0.01f);
-        if (k > 1f) return default;
-        float core = Clamp01(1f - k) * Clamp01(1f - u * 1.4f);
-        var c = Mix(Rgb(0x7A1ED0), Rgb(0xE8A0FF), core);
-        c = Mix(c, (1f, 0.95f, 1f), Clamp01(core - 0.5f) * 1.2f);
-        return (c.r, c.g, c.b, Clamp01((1f - k) * 1.6f) * Clamp01(1f - u * 0.9f));
-    });
-
-    /// <summary>Rocha vulcânica: fissuras de lava roxa na superfície da bola.</summary>
-    static float[] LavaCracksTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.92f) return default;
-        float n = Fbm(x * 2.4f + 3f, y * 2.4f - 5f), n2 = Fbm(x * 5f - 1f, y * 5f + 2f);
-        float v = MathF.Max(Clamp01(1f - MathF.Abs(n - 0.5f) / 0.035f), 0.6f * Clamp01(1f - MathF.Abs(n2 - 0.5f) / 0.022f));
-        float glow = MathF.Max(v, Clamp01(1f - MathF.Abs(n - 0.5f) / 0.12f) * 0.35f);
-        if (glow <= 0f) return default;
-        var c = Mix(Rgb(0x8A20D0), Rgb(0xFFC8FF), v * v);
-        return (c.r, c.g, c.b, glow * Clamp01((0.92f - r) / 0.03f));
-    });
-
     /// <summary>Onda de choque roxa (anel grosso que se desfaz).</summary>
     static float[] ShockRingTex() => Paint(S, (x, y) =>
     {
@@ -5309,564 +3617,10 @@ internal static class GemArt
         return (c.r, c.g, c.b, a);
     });
 
-    /// <summary>Asa de penas pretas (side = -1 esquerda, 1 direita), com brilho roxo nas bordas das penas.</summary>
-    static float[] FeatherWingTex(float side) => Paint(256, (x0, y) =>
-    {
-        float x = x0 * side;
-        float shx = -0.88f, shy = -0.20f, wrx = -0.10f, wry = 0.25f;
-        float best = 9f, along = 0f;
-        for (int k = 0; k < 12; k++)             // primárias, sobrepostas
-        {
-            float ang = (62f - k * 7.5f) * MathF.PI / 180f;
-            float len = 0.70f + 0.28f * MathF.Sin((k + 2) / 14f * MathF.PI);
-            float ex = wrx + MathF.Cos(ang) * len, ey = wry + MathF.Sin(ang) * len;
-            float sg = Seg(x, y, wrx, wry, ex, ey);
-            float u = Clamp01(((x - wrx) * (ex - wrx) + (y - wry) * (ey - wry)) / (len * len));
-            float w = 0.072f * MathF.Sin(MathF.PI * MathF.Min(1f, u * 1.05f)) * (1f - 0.3f * u) + 0.006f;
-            float dd = sg - w;
-            if (dd < best) { best = dd; along = u; }
-        }
-        for (int k = 0; k < 7; k++)              // secundárias, ao longo do braço
-        {
-            float f = k / 6f;
-            float bx = shx + (wrx - shx) * f, by = shy + (wry - shy) * f;
-            float ang = (-62f - 10f * f) * MathF.PI / 180f;
-            float len = 0.42f + 0.10f * f;
-            float ex = bx + MathF.Cos(ang) * len, ey = by + MathF.Sin(ang) * len;
-            float sg = Seg(x, y, bx, by, ex, ey);
-            float u = Clamp01(((x - bx) * (ex - bx) + (y - by) * (ey - by)) / (len * len));
-            float dd = sg - (0.07f * MathF.Sin(MathF.PI * MathF.Min(1f, u * 1.1f)) + 0.006f);
-            if (dd < best) { best = dd; along = u; }
-        }
-        float arm = MathF.Min(Seg(x, y, shx, shy, wrx, wry) - 0.14f, Len(x - wrx + 0.05f, y - wry + 0.03f) - 0.17f);
-        float d = MathF.Min(best, arm);
-        float a = Cover(d * 0.5f, 256);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x0E0A14), Rgb(0x2E2440), Clamp01(along));
-        float edge = Clamp01(1f - MathF.Abs(best + 0.012f) / 0.02f);
-        c = Mix(c, Rgb(0x9A6AE0), edge * 0.85f);
-        float shaft = Clamp01(1f - MathF.Abs(best + 0.05f) / 0.006f) * (1f - along);
-        c = Mix(c, Rgb(0x3A2A4A), shaft * 0.5f);
-        if (arm < 0f && arm < best) c = Mix(Rgb(0x0A0610), Rgb(0x241A30), Clamp01(Fbm(x * 12f, y * 12f)));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Juba desgrenhada em volta da bola (tufos bordô e roxos com pontas em brasa).</summary>
-    static float[] ManeTex(float seed) => Paint(256, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float tuft = Fbm(MathF.Cos(ang) * 3f + seed, MathF.Sin(ang) * 3f - seed);
-        float spikes = MathF.Pow(MathF.Abs(MathF.Sin(ang * 17f + tuft * 6f)), 0.6f);
-        float outer = 0.62f + 0.30f * spikes * (0.6f + 0.6f * tuft);
-        if (r > outer || r < 0.40f) return default;
-        float k = Clamp01((r - 0.45f) / Math.Max(outer - 0.45f, 0.01f));
-        var c = Mix(Rgb(0x4A1430), Rgb(0xA83A66), k);
-        c = Mix(c, Rgb(0xD070FF), Clamp01((k - 0.7f) * 3.5f) * 0.9f);
-        float strand = 0.5f + 0.5f * MathF.Sin(ang * 90f + r * 20f);
-        c = Mix(c, Rgb(0x14040E), strand * 0.3f);
-        return (c.r, c.g, c.b, Clamp01((outer - r) / 0.03f) * 0.95f);
-    });
-
-    /// <summary>Pena preta solta queimando na ponta (fogo roxo).</summary>
-    static float[] FeatherTex() => Paint(64, (x, y) =>
-    {
-        float u = Clamp01((y + 0.9f) / 1.8f);
-        float w = 0.40f * MathF.Sin(MathF.PI * MathF.Min(1f, u * 1.1f)) + 0.02f;
-        float d = MathF.Abs(x) - w;
-        float a = Cover(d * 0.5f, 64);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x050308), Rgb(0x2A1E36), Clamp01(1f - MathF.Abs(x) / 0.4f));
-        c = Mix(c, Rgb(0xD070FF), Clamp01((u - 0.72f) * 4f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Presa de gelo (base em cima, ponta curva para baixo).</summary>
-    static float[] IceFangTex() => Paint(64, (x, y) =>
-    {
-        float u = Clamp01((0.95f - y) / 1.9f);                   // 0 base .. 1 ponta
-        float cx = 0.18f * u * u;
-        float w = 0.55f * (1f - u) + 0.02f;
-        float d = (MathF.Abs(x - cx) - w) * 0.5f;
-        if (y > 0.95f || y < -0.95f) d = Math.Max(d, 0.02f);
-        float a = Cover(d, 64);
-        if (a <= 0f) return default;
-        float k = (x - cx) / Math.Max(w, 0.01f);
-        var c = Mix(Rgb(0xE8F6FF), Rgb(0x6AA6E0), Clamp01(0.5f + k * 0.6f));
-        c = Mix(c, Rgb(0xFFFFFF), Clamp01(1f - MathF.Abs(k + 0.4f) / 0.15f) * 0.7f);
-        return (c.r, c.g, c.b, a * 0.95f);
-    });
-
-    /// <summary>Bloco de gelo cristalino irregular (em pé).</summary>
-    static float IceBlockShape(float x, float y) => PolyN(x, y, new[] { -0.08f, 0.90f, 0.22f, 0.86f, 0.46f, 0.62f, 0.58f, 0.22f, 0.60f, -0.30f, 0.50f, -0.80f, -0.48f, -0.82f, -0.60f, -0.28f, -0.56f, 0.30f, -0.36f, 0.72f });
-
-    /// <summary>Vampiro (busto) de olhos fechados e braços cruzados no peito. Retorna cor e cobertura.</summary>
-    static ((float r, float g, float b) c, float a) Vampire(float x, float y)
-    {
-        float ax = MathF.Abs(x);
-        var skin = Mix(Rgb(0xA8BED2), Rgb(0xEAF2F8), Clamp01(0.55f - x * 1.6f + (y - 0.28f) * 0.8f));
-        // Gola alta da capa atrás da cabeça (pontas para cima e para fora), forro vermelho.
-        float collarO = PolyN(ax, y, new[] { 0.05f, 0.02f, 0.44f, 0.00f, 0.46f, 0.62f, 0.30f, 0.40f, 0.20f, 0.20f });
-        float collarI = PolyN(ax, y, new[] { 0.10f, 0.05f, 0.38f, 0.04f, 0.40f, 0.50f, 0.28f, 0.33f, 0.20f, 0.16f });
-        float head = Len(x / 0.195f, (y - 0.27f) / 0.235f) - 1f;
-        float jaw = Poly(x, y, -0.18f, 0.22f, 0.18f, 0.22f, 0f, 0.01f);
-        head = MathF.Min(head, jaw * 6f);
-        float hairTop = Len(x / 0.215f, (y - 0.34f) / 0.22f) - 1f;
-        float peak = (y - 0.37f) - ax * 0.9f + 0.02f;            // bico na testa (V)
-        float hair = MathF.Max(hairTop, -peak * 8f);
-        hair = MathF.Max(hair, -(y - 0.25f) * 8f);
-        float cape = PolyN(x, y, new[] { -0.44f, 0.02f, 0.44f, 0.02f, 0.46f, -0.80f, -0.46f, -0.80f });
-        float shirt = Poly(x, y, -0.11f, 0.05f, 0.11f, 0.05f, 0f, -0.30f);
-        float neck = Box(x, y - 0.07f, 0.06f, 0.05f);
-        float armA = Seg(x, y, -0.40f, -0.12f, 0.20f, -0.42f) - 0.085f;
-        float armB = Seg(x, y, 0.40f, -0.12f, -0.20f, -0.42f) - 0.085f;
-        float handA = Len((x - 0.24f) / 0.07f, (y + 0.40f) / 0.055f) - 1f, handB = Len((x + 0.24f) / 0.07f, (y + 0.40f) / 0.055f) - 1f;
-        float gem = Len(x, y - 0.02f) - 0.035f;
-
-        (float r, float g, float b) c = default; float a = 0f;
-        void Lay(float d, (float r, float g, float b) col) { float k = Clamp01(0.5f - d * 120f); if (k > 0f) { c = a <= 0f ? col : Mix(c, col, k); a = Math.Max(a, k); } }
-        Lay(collarO, Mix(Rgb(0x0A0A16), Rgb(0x34344E), Clamp01(y * 1.5f)));
-        Lay(collarI, Mix(Rgb(0x6A0018), Rgb(0xC0142E), Clamp01(y * 2f)));
-        Lay(cape, Mix(Rgb(0x08081A), Rgb(0x2C2C48), Clamp01(0.5f - x * 1.0f) * 0.9f));
-        Lay(shirt, Mix(Rgb(0xC8D4E0), Rgb(0xF4F8FC), Clamp01(y + 0.3f)));
-        Lay(neck, skin);
-        // Braços cruzados: manga escura com borda clara para ler bem pequeno.
-        float edgeA = Clamp01(1f - MathF.Abs(armA + 0.012f) / 0.014f), edgeB = Clamp01(1f - MathF.Abs(armB + 0.012f) / 0.014f);
-        Lay(armB, Mix(Rgb(0x1A1A30), Rgb(0x6A6A90), edgeB));
-        Lay(armA, Mix(Rgb(0x22223C), Rgb(0x7A7AA0), edgeA));
-        Lay(handA, skin); Lay(handB, skin);
-        Lay(gem, Rgb(0xD0142E));
-        Lay(head, skin);
-        Lay(hair, Mix(Rgb(0x06060C), Rgb(0x30304A), Clamp01((y - 0.36f) * 4f)));
-        if (head < 0f && hair > 0f)
-        {
-            // Olhos fechados (arcos para baixo), sobrancelhas arqueadas, boca e presas.
-            float eyes = MathF.Abs(Len(ax - 0.072f, y - 0.300f) - 0.040f) - 0.008f;
-            if (eyes < 0f && y < 0.300f) c = Mix(c, Rgb(0x22222E), 0.9f);
-            float brow = Seg(ax, y, 0.030f, 0.335f, 0.120f, 0.365f) - 0.010f;
-            if (brow < 0f) c = Mix(c, Rgb(0x10101A), 0.95f);
-            float nose = Seg(x, y, 0f, 0.27f, 0.012f, 0.215f) - 0.005f;
-            if (nose < 0f) c = Mix(c, Rgb(0x8AA0B8), 0.6f);
-            float mouth = Seg(x, y, -0.050f, 0.165f, 0.050f, 0.165f) - 0.006f;
-            if (mouth < 0f) c = Mix(c, Rgb(0x4A2030), 0.85f);
-            float fang = Poly(ax, y, 0.018f, 0.163f, 0.040f, 0.163f, 0.029f, 0.118f);
-            if (fang < 0f) c = Rgb(0xFFFFFF);
-            float shade = Clamp01(1f - Len(ax - 0.11f, y - 0.24f) / 0.07f);
-            c = Mix(c, Rgb(0x7A92AE), shade * 0.35f);
-        }
-        return (c, a);
-    }
-
-    /// <summary>Vulto do vampiro em pé na pose clássica (braços cruzados no peito, gola alta). Distância com sinal.</summary>
-    static float VampSilhouette(float x, float y)
-    {
-        float ax = MathF.Abs(x);
-        float head = Len(x / 0.13f, (y - 0.38f) / 0.155f) - 1f;
-        float peak = Poly(ax, y, 0f, 0.50f, 0.075f, 0.53f, 0.0f, 0.585f);                  // bico do cabelo na testa
-        float ears = Poly(ax, y, 0.10f, 0.42f, 0.125f, 0.35f, 0.18f, 0.47f);               // orelhas pontudas
-        float collar = PolyN(ax, y, new[] { 0.03f, 0.22f, 0.26f, 0.20f, 0.34f, 0.64f, 0.20f, 0.40f, 0.10f, 0.30f });
-        float cape = PolyN(x, y, new[] { -0.22f, 0.24f, 0.22f, 0.24f, 0.30f, -0.20f, 0.38f, -0.72f, 0.20f, -0.66f, 0f, -0.74f, -0.20f, -0.66f, -0.38f, -0.72f, -0.30f, -0.20f });
-        float d = MathF.Min(MathF.Min(head * 0.12f, peak), MathF.Min(ears, collar));
-        return MathF.Min(d, cape);
-    }
-
-    /// <summary>Braços cruzados em X dentro do vulto (um tom mais claro).</summary>
-    static float VampArms(float x, float y)
-        => MathF.Min(Seg(x, y, -0.20f, 0.18f, 0.14f, -0.06f), Seg(x, y, 0.20f, 0.18f, -0.14f, -0.06f)) - 0.035f;
-
-    /// <summary>Bloco de gelo facetado e translúcido (faces planas), com o vulto do vampiro lá dentro.</summary>
-    static float[] FrozenVampire(bool polished)
-    {
-        // Sementes das faces planas do cristal.
-        var fx = new[] { -0.30f, 0.25f, 0.05f, -0.45f, 0.48f, -0.15f, 0.30f, -0.40f, 0.42f, 0.00f };
-        var fy = new[] { 0.60f, 0.62f, 0.20f, 0.05f, 0.00f, -0.40f, -0.45f, -0.62f, -0.62f, 0.85f };
-        var fl = new[] { 0.95f, 0.55f, 0.75f, 0.85f, 0.35f, 0.65f, 0.40f, 0.70f, 0.30f, 0.90f };
-        return Paint(S, (x, y) =>
-        {
-            float d = IceBlockShape(x, y);
-            float a = Cover(d, S);
-            if (a <= 0f) return default;
-            int best = 0, second = 0; float b1 = 9f, b2 = 9f;
-            for (int k = 0; k < fx.Length; k++)
-            {
-                float q = Len(x - fx[k], y - fy[k]);
-                if (q < b1) { b2 = b1; second = best; b1 = q; best = k; } else if (q < b2) { b2 = q; second = k; }
-            }
-            float lit = fl[best];
-            var c = Mix(Rgb(0x5C8ED8), Rgb(polished ? 0xD8E8FF : 0xBCD6FA), lit);
-            c = Mix(c, Rgb(0xB0B4F0), 0.15f);                                   // leve toque lilás do gelo mágico
-            float alpha = 0.38f + 0.30f * lit;
-            // Vulto do vampiro, borrado pelo gelo, mais nítido no meio.
-            float vs = VampSilhouette(x, y + 0.05f);
-            float shadow = Clamp01(0.5f - vs / 0.03f);
-            c = Mix(c, Rgb(0x0E1830), shadow * 0.85f);
-            float arm = Clamp01(0.5f - VampArms(x, y + 0.05f) / 0.02f) * shadow;
-            c = Mix(c, Rgb(0x2A3C60), arm * 0.8f);
-            alpha = Math.Max(alpha, shadow * 0.92f);
-            // Arestas entre as faces e contorno.
-            float edge = Clamp01(1f - (b2 - b1) / 0.018f);
-            c = Mix(c, (1f, 1f, 1f), edge * 0.55f);
-            alpha = Math.Max(alpha, edge * 0.85f);
-            float rim = Clamp01(1f - MathF.Abs(d + 0.010f) / 0.014f);
-            c = Mix(c, Rgb(0xF4FBFF), rim * 0.8f);
-            alpha = Math.Max(alpha, rim);
-            float frost = Clamp01((-y - 0.45f) / 0.35f) * (0.4f + 0.6f * Noise(x * 22f, y * 22f));
-            c = Mix(c, Rgb(0xF0FAFF), frost * 0.5f);
-            float sx = x + 0.28f, sy = y - 0.62f;
-            float star = Clamp01(1f - Len(sx, sy) / 0.035f) + Clamp01(1f - MathF.Abs(sx) / 0.009f) * Clamp01(1f - MathF.Abs(sy) / 0.10f)
-                       + Clamp01(1f - MathF.Abs(sy) / 0.009f) * Clamp01(1f - MathF.Abs(sx) / 0.10f);
-            c = Mix(c, (1f, 1f, 1f), Clamp01(star) * (polished ? 0.9f : 0.6f));
-            return (c.r, c.g, c.b, a * Clamp01(alpha));
-        });
-    }
-
     internal const int BatTex = 256;
 
-    /// <summary>Tinge o brilho de uma runa com arco-íris (o traço fica branco, o halo colorido).</summary>
-    static float[] RainbowTint(float[] px, int n)
-    {
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
-        {
-            int o = (j * n + i) * 4; if (px[o + 3] <= 0f) continue;
-            float lum = (px[o] + px[o + 1] + px[o + 2]) / 3f;
-            float h = ((i + j) / (float)(2 * n) * 1.5f) % 1f;
-            float r = 0.5f + 0.5f * MathF.Cos(h * MathF.Tau), g = 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 2.1f), b = 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 4.2f);
-            float k = Clamp01((0.97f - px[o + 3]) / 0.45f) * 0.9f;   // halo colorido, traço branco
-            px[o] = px[o] * (1f - k) + (0.45f + 0.55f * r) * k; px[o + 1] = px[o + 1] * (1f - k) + (0.45f + 0.55f * g) * k; px[o + 2] = px[o + 2] * (1f - k) + (0.45f + 0.55f * b) * k;
-        }
-        return px;
-    }
-
-    /// <summary>
-    /// Labareda de fogo sagrado (como a do jogo): alta, fina e translúcida, amarelo-claro com toque verde-limão
-    /// nas bordas e miolo quase branco embaixo; ondula com a fase.
-    /// </summary>
-    static float[] HolyFireTex(float ph) => Paint(128, (x, y) =>
-    {
-        float v = (y + 1f) * 0.5f;
-        if (v <= 0f) return default;
-        float n = Fbm(x * 1.8f + ph * 3f, y * 1.2f - ph * 7f) - 0.5f;
-        float n2 = Fbm(x * 4f + 7f, y * 3f - ph * 11f) - 0.5f;
-        float xx = x - n * 0.55f * v - n2 * 0.12f;
-        float w = 0.42f * MathF.Pow(1f - v, 0.6f) * (0.85f + 0.5f * n2) * Clamp01(0.5f + v * 4f);
-        float d = MathF.Abs(xx) / MathF.Max(0.01f, w);
-        if (d >= 1f) return default;
-        float body = (1f - d) * Clamp01(v * 6f) * MathF.Pow(1f - v, 0.5f);
-        // Fiapos: buracos que sobem dentro da chama (deixa translúcida e "fantasmagórica").
-        float wisp = 0.55f + 0.45f * Fbm(x * 3f + 2f, y * 2.2f - ph * 9f);
-        float a = Clamp01(body * 1.8f) * wisp;
-        float core = Clamp01((1f - d) * 1.6f - 0.6f) * Clamp01(1f - v * 1.6f);
-        var c = Mix(Rgb(0xB8E040), Rgb(0xFFF060), Clamp01((1f - d) * 1.4f));
-        c = Mix(c, Rgb(0xFFFFE8), core);
-        return (c.r, c.g, c.b, Clamp01(a + core * 0.4f));
-    });
-
-    /// <summary>Auréola (anel de luz, achatado depois pelo sprite): aro dourado-branco com brilho.</summary>
-    static float[] HaloRingTexture() => Paint(128, (x, y) =>
-    {
-        float r = Len(x, y), d = MathF.Abs(r - 0.78f);
-        float core = MathF.Exp(-Sq(d / 0.05f)), glow = MathF.Exp(-Sq(d / 0.16f)) * 0.6f;
-        var c = Mix(Rgb(0xFFC850), Rgb(0xFFFFF4), core);
-        return (c.r, c.g, c.b, Clamp01(core + glow));
-    });
-
-    /// <summary>Pena de luz: haste branca, barbas douradas translúcidas com brilho de arco-íris na ponta.</summary>
-    static float[] LightFeatherTex() => Paint(64, (x, y) =>
-    {
-        float v = (y + 1f) * 0.5f;
-        float w = 0.55f * MathF.Sin(MathF.PI * MathF.Pow(Clamp01(v), 0.8f)) * (v < 0.08f ? 0f : 1f);
-        float d = MathF.Abs(x - 0.08f * MathF.Sin(v * 3f));
-        if (d > w || w <= 0f) return default;
-        float shaft = MathF.Exp(-Sq(d / 0.04f));
-        float barbs = 0.55f + 0.45f * MathF.Sin((d * 30f) - v * 40f);
-        float edge = Clamp01((w - d) / 0.12f);
-        float h = Clamp01(v * 1.2f + d);
-        var rb = (0.5f + 0.5f * MathF.Cos(h * MathF.Tau), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 2.1f), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 4.2f));
-        var c = Mix(Rgb(0xFFE6A0), Mix(rb, (1f, 1f, 1f), 0.5f), Clamp01(d / w) * 0.6f);
-        c = Mix(c, (1f, 1f, 1f), shaft);
-        return (c.r, c.g, c.b, Clamp01((0.35f + 0.5f * barbs) * edge + shaft));
-    });
-
-    /// <summary>Fio de luz prismática (vertical): miolo branco quente, franjas de arco-íris dos lados e brilho suave.</summary>
-    static float[] PrismStreak(int variant) => Paint(64, (x, y) =>
-    {
-        float d = x * (variant == 0 ? 1f : -1f);
-        float core = MathF.Exp(-Sq(d / 0.10f)), glow = MathF.Exp(-Sq(d / 0.45f)) * 0.55f;
-        float ends = Clamp01((0.98f - MathF.Abs(y)) / 0.25f);
-        // Arco-íris ao longo da largura (como luz passando num prisma).
-        float h = Clamp01((d + 0.45f) / 0.9f);
-        var rb = (0.5f + 0.5f * MathF.Cos(h * MathF.Tau), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 2.1f), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 4.2f));
-        var c = Mix(Mix(rb, (1f, 1f, 1f), 0.25f), (1f, 0.99f, 0.94f), Clamp01(core * 1.3f));
-        return (c.r, c.g, c.b, Clamp01(core + glow) * ends);
-    });
-
-    /// <summary>Fita fina de sangue (vertical): miolo vermelho vivo, borda escura e um brilho suave em volta.</summary>
-    static float[] BloodStreak() => Paint(64, (x, y) =>
-    {
-        float d = MathF.Abs(x);
-        float core = MathF.Exp(-Sq(d / 0.16f)), glow = MathF.Exp(-Sq(d / 0.42f)) * 0.45f;
-        float ends = Clamp01((0.98f - MathF.Abs(y)) / 0.25f);
-        var c = Mix(Rgb(0x5A0008), Rgb(0xE01828), core);
-        c = Mix(c, Rgb(0xFF8080), Clamp01(MathF.Exp(-Sq((x + 0.06f) / 0.05f)) * 0.6f));
-        return (c.r, c.g, c.b, Clamp01(core + glow) * ends);
-    });
-
-    /// <summary>
-    /// Bolha de líquido (redonda, um pouco ovalada): sombreada como esfera com reflexo molhado.
-    /// mode 0 sangue, 1 gosma (fibras e reflexo verde), 2 plasma de luz (branco leitoso com franja arco-íris).
-    /// </summary>
-    static float[] LiquidBlob(int dark, int mid, int hi, int mode) => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y) / 0.92f;
-        float a = Cover((r - 1f) * 0.46f, 64);
-        if (a <= 0f) return default;
-        float z = MathF.Sqrt(MathF.Max(0f, 1f - r * r));
-        var n = new System.Numerics.Vector3(x / 0.92f, y / 0.92f, z);
-        var L = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-0.45f, 0.65f, 0.62f));
-        float diff = Math.Max(0f, System.Numerics.Vector3.Dot(n, L));
-        float spec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, System.Numerics.Vector3.Normalize(L + System.Numerics.Vector3.UnitZ))), mode == 2 ? 20f : 60f);
-        var c = Mix(Rgb(dark), Rgb(mid), 0.3f + 0.7f * diff);
-        if (mode == 1)
-        {
-            float fib = 1f - MathF.Abs(2f * Fbm(x * 3f + 1f, y * 3f) - 1f);
-            c = Mix(c, Rgb(0x2A8A20), Clamp01(MathF.Pow(fib, 6f) * z) * 0.6f);
-        }
-        if (mode == 2)
-        {
-            // Plasma: macio (sem borda dura, as bolhas se fundem), miolo branco e cores de opala espalhadas.
-            float h = (Fbm(x * 1.6f + 3f, y * 1.6f) * 2.2f + x * 0.4f) % 1f;
-            var rb = (0.5f + 0.5f * MathF.Cos(h * MathF.Tau), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 2.1f), 0.5f + 0.5f * MathF.Cos(h * MathF.Tau + 4.2f));
-            c = Mix((1f, 1f, 1f), Mix(rb, (1f, 1f, 1f), 0.35f), Clamp01((r - 0.15f) / 0.6f) * 0.8f);
-            a = Clamp01(MathF.Exp(-r * r * 2.2f) * 1.25f);
-            return (c.r, c.g, c.b, a);
-        }
-        c = Mix(c, Rgb(hi), Clamp01(spec * 1.2f));
-        float rim = MathF.Pow(1f - z, 3f) * (mode == 2 ? 0f : 0.5f);
-        c = Mix(c, Rgb(dark), rim);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Gomo de líquido para os fios: cilindro com brilho molhado no meio e borda escura (gosma: com fibras).</summary>
-    static float[] LiquidCapsule(int dark, int mid, int hi, bool goo) => Paint(64, (x, y) =>
-    {
-        float d = Box(x, y, 0.55f, 0.95f - 0.55f);
-        float cap = Len(x, MathF.Max(0f, MathF.Abs(y) - 0.40f)) - 0.55f;
-        float a = Cover(cap * 0.5f, 64);
-        if (a <= 0f) return default;
-        float u = Clamp01(1f - MathF.Abs(x) / 0.55f);                     // 1 no meio
-        var c = Mix(Rgb(dark), Rgb(mid), MathF.Pow(u, 0.7f));
-        float spec = MathF.Exp(-Sq((x + 0.18f) / 0.10f)) * 0.9f;
-        if (goo)
-        {
-            float fib = 1f - MathF.Abs(2f * Fbm(x * 3f, y * 1.2f + 3f) - 1f);
-            spec *= 0.6f + 0.8f * MathF.Pow(fib, 3f);
-            c = Mix(c, Rgb(0x2A8A20), Clamp01(MathF.Pow(fib, 6f) * u) * 0.5f);
-        }
-        c = Mix(c, Rgb(hi), Clamp01(spec));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Língua de fogo sagrado (de baixo para cima): miolo branco, amarelo-ouro, borda laranja, ondulando.</summary>
-    static float[] HolyFlameTex(float ph) => Paint(128, (x, y) =>
-    {
-        float v = (y + 1f) * 0.5f;                                        // 0 base .. 1 ponta
-        float n = Fbm(x * 2.2f + 3f, y * 1.5f - ph * 6f) - 0.5f;
-        float w = 0.88f * MathF.Pow(1f - v, 0.55f) * (0.85f + 0.6f * n) * Clamp01(0.55f + v * 3f);
-        float xx = x - n * 0.35f * v;
-        float d = MathF.Abs(xx) / MathF.Max(0.01f, w);
-        if (d >= 1f || v <= 0f) return default;
-        float core = Clamp01(1f - d * 1.4f) * Clamp01(1f - v * 1.3f);
-        float a = Clamp01((1f - d) * 2.2f) * Clamp01(v * 8f) * Clamp01((1f - v) * 3f);
-        var c = Mix(Rgb(0xFF9A20), Rgb(0xFFD84A), Clamp01((1f - d) * 1.3f));
-        c = Mix(c, Rgb(0xFFFBE8), Clamp01(core * 1.5f));
-        return (c.r, c.g, c.b, a);
-    });
 
 
-
-    /// <summary>Obelisco de pedra escura (afinando, com ponta piramidal), esticado para o sprite 0.62 x 1.55.</summary>
-    static float[] RunePillar3D()
-    {
-        const float SX = 0.31f, SY = 0.775f;
-        var m = new Gem3D.Mesh();
-        float[] ys = { -0.74f, 0.52f, 0.74f }; float[] ws = { 0.15f, 0.10f, 0f };
-        for (int l = 0; l < 2; l++)
-            for (int i = 0; i < 4; i++) { float a = i * MathF.PI / 2f + MathF.PI / 4f + 0.35f; m.V.Add(new V3(MathF.Cos(a) * ws[l], ys[l], MathF.Sin(a) * ws[l])); }
-        m.V.Add(new V3(0, ys[2], 0));
-        for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; m.F.Add((i, j, 4 + j, 0)); m.F.Add((i, 4 + j, 4 + i, 0)); m.F.Add((4 + i, 4 + j, 8, 0)); }
-        var tilt = System.Numerics.Matrix4x4.CreateRotationX(-0.25f);
-        var r = new Gem3D.Mesh();
-        foreach (var v in m.V) { var w = V3.Transform(v, tilt); r.V.Add(new V3(w.X / SX, w.Y / SY, w.Z / SX)); }
-        foreach (var f in m.F) r.F.Add(f);
-        var stone = new Gem3D.GemMat { Base = new V3(0.20f, 0.23f, 0.30f), Matte = true, Ambient = 0.30f, Gloss = 0.3f, Rim = new V3(0.25f, 0.45f, 0.8f), Edges = true };
-        var px = Gem3D.Render(r, 0f, 0f, 256, stone, 1f);
-        // Textura de pedra por cima (ruído escurecendo/clareando).
-        for (int j = 0; j < 256; j++) for (int i = 0; i < 256; i++)
-        {
-            int o = (j * 256 + i) * 4; if (px[o + 3] <= 0f) continue;
-            float n = 0.75f + 0.5f * Fbm(i * 0.05f, j * 0.02f);
-            px[o] *= n; px[o + 1] *= n; px[o + 2] *= n;
-        }
-        return px;
-    }
-
-    /// <summary>Nuvem de tempestade 3D: bolhas de vapor escuras, base reta, topo claro pela luz e borda azulada.</summary>
-    static float[] StormCloud3D()
-    {
-        var rnd = new Random(4);
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        for (int i = 0; i < 16; i++)
-        {
-            float x = ((float)rnd.NextDouble() - 0.5f) * 1.3f, y = (float)rnd.NextDouble() * 0.22f * (1f - MathF.Abs(x));
-            float r = 0.16f + 0.14f * (float)rnd.NextDouble() * (1f - MathF.Abs(x) * 0.7f);
-            parts.Add((Gem3D.Ellipsoid(new V3(r, r * 0.85f, r), 14, 10), new V3(x, y, ((float)rnd.NextDouble() - 0.5f) * 0.3f), 1f));
-        }
-        var mat = new Gem3D.GemMat { Base = new V3(0.30f, 0.33f, 0.42f), Matte = true, Ambient = 0.35f, Gloss = 0.05f, Rim = new V3(0.35f, 0.55f, 0.9f), Edges = false };
-        var px = Gem3D.Render(Gem3D.Merge(parts.ToArray()), 0f, 0.2f, 256, mat, 0.95f);
-        for (int j = 0; j < 256; j++) for (int i = 0; i < 256; i++)
-        {
-            int o = (j * 256 + i) * 4; if (px[o + 3] <= 0f) continue;
-            float n = 0.8f + 0.4f * Fbm(i * 0.04f, j * 0.04f);
-            px[o] *= n; px[o + 1] *= n; px[o + 2] *= n;
-        }
-        return px;
-    }
-
-    /// <summary>
-    /// Bobina de Tesla 3D, montada em medidas reais e esticada para o retângulo do sprite (0.72 x 1.55):
-    /// haste enrolada em fio de cobre, três anéis de cobre e esfera prateada no topo. glow = só o anel k aceso.
-    /// </summary>
-    static float[] TeslaCoil3D(int glow = -1)
-    {
-        const float SX = 0.36f, SY = 0.775f;                       // meia-largura e meia-altura do sprite
-        var tilt = System.Numerics.Matrix4x4.CreateRotationX(-0.42f);
-        float[] ry = { -0.42f, -0.06f, 0.26f }, rr = { 0.30f, 0.22f, 0.15f };
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        Gem3D.Mesh X(Gem3D.Mesh m, System.Numerics.Matrix4x4 M)
-        {
-            var r = new Gem3D.Mesh();
-            foreach (var v in m.V) { var w = V3.Transform(v, M); r.V.Add(new V3(w.X / SX, w.Y / SY, w.Z / SX)); }
-            foreach (var f in m.F) r.F.Add(f);
-            return r;
-        }
-        for (int k = 0; k < 3; k++)
-        {
-            if (glow >= 0 && k != glow) continue;
-            var tor = Gem3D.Torus(rr[k], 0.020f, 48, 10);
-            parts.Add((X(tor, System.Numerics.Matrix4x4.CreateRotationX(MathF.PI / 2f) * System.Numerics.Matrix4x4.CreateTranslation(0, ry[k], 0) * tilt), V3.Zero, 1f));
-        }
-        if (glow >= 0)
-        {
-            var gm = new Gem3D.GemMat { Base = new V3(0.35f, 0.95f, 1.0f), Matte = true, Ambient = 1.0f, Gloss = 0.6f, Edges = false };
-            return Gem3D.Render(Gem3D.Merge(parts.ToArray()), 0f, 0f, 256, gm, 1f);
-        }
-        var hel = new List<V3>();
-        for (int i = 0; i <= 300; i++) { float u = i / 300f, a = u * MathF.Tau * 30f; hel.Add(new V3(MathF.Cos(a) * 0.026f, -0.70f + 1.22f * u, MathF.Sin(a) * 0.026f)); }
-        parts.Add((X(Gem3D.Tube(hel, _ => 0.008f, 6), tilt), V3.Zero, 1f));
-        var rod = new List<V3> { new(0, -0.74f, 0), new(0, 0.60f, 0) };
-        parts.Add((X(Gem3D.Tube(rod, _ => 0.016f, 10), tilt), V3.Zero, 1f));
-        // Base: disco de cobre embaixo.
-        var bse = Gem3D.Ellipsoid(new V3(0.12f, 0.03f, 0.12f), 20, 6);
-        parts.Add((X(bse, System.Numerics.Matrix4x4.CreateTranslation(0, -0.72f, 0) * tilt), V3.Zero, 1f));
-        var copper = new Gem3D.GemMat { Base = new V3(0.95f, 0.52f, 0.28f), Metal = true, Edges = false };
-        var px = Gem3D.Render(Gem3D.Merge(parts.ToArray()), 0f, 0f, 256, copper, 1f);
-        var silver = new Gem3D.GemMat { Base = new V3(0.82f, 0.86f, 0.95f), Metal = true, Edges = false };
-        var ball = X(Gem3D.Ellipsoid(new V3(0.075f, 0.075f, 0.075f), 16, 10), System.Numerics.Matrix4x4.CreateTranslation(0, 0.66f, 0) * tilt);
-        return Gem3D.Over(px, Gem3D.Render(ball, 0f, 0f, 256, silver, 1f));
-    }
-
-
-    /// <summary>
-    /// Transforma a estrela renderizada em energia: a forma e as facetas ficam (pela luz), mas a cor vira plasma roxo,
-    /// escuro no miolo e claro nas pontas, com fios de energia correndo para fora e bordas acesas.
-    /// </summary>
-    static void PlasmaStar(float[] px, int n, int frame, bool spike = false)
-    {
-        var a0 = new float[n * n];
-        for (int i = 0; i < n * n; i++) a0[i] = px[i * 4 + 3];
-        for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++)
-            {
-                int o = (j * n + i) * 4;
-                float a = px[o + 3];
-                if (a <= 0f) continue;
-                float x = (i + 0.5f) / n * 2f - 1f, y = (j + 0.5f) / n * 2f - 1f;
-                float r = Len(x, y), ang = MathF.Atan2(y, x);
-                float lum = (px[o] + px[o + 1] + px[o + 2]) / 3f;
-                // Fios de plasma: listras ao longo das pontas (radiais), torcidas pelo ruído; mudam a cada quadro.
-                float ph = frame * 0.37f;
-                float fl = 1f - MathF.Abs(2f * Fbm(ang * 2.5f + ph, r * 5f - ph * 2f) - 1f);
-                fl = MathF.Pow(fl, 3f);
-                // Borda: perto de onde o alpha some (contorno de cada ponta) acende.
-                int e1 = Math.Max(0, i - 2), e2 = Math.Min(n - 1, i + 2), f1 = Math.Max(0, j - 2), f2 = Math.Min(n - 1, j + 2);
-                float mn = MathF.Min(MathF.Min(a0[j * n + e1], a0[j * n + e2]), MathF.Min(a0[f1 * n + i], a0[f2 * n + i]));
-                float rim = Clamp01(1f - mn);
-                float tip = spike ? Clamp01((y + 0.95f) / 1.9f * 1.1f) : Clamp01((r - 0.10f) / 0.75f);
-                var c = Mix(Rgb(0x1E0438), Rgb(0x5A16A0), Clamp01(tip * 1.4f));
-                c = Mix(c, Rgb(0xC890FF), Clamp01(tip * tip * 1.2f));
-                float k = 0.55f + 0.75f * lum;                                 // facetas: um lado mais claro que o outro
-                c = (c.r * k, c.g * k, c.b * k);
-                c = Mix(c, Rgb(0xD8A8FF), Clamp01(fl * (0.25f + 0.55f * tip)));
-                c = Mix(c, Rgb(0xF0DCFF), Clamp01(rim * (0.35f + 0.6f * tip)));
-                px[o] = Clamp01(c.r); px[o + 1] = Clamp01(c.g); px[o + 2] = Clamp01(c.b);
-            }
-    }
-
-    /// <summary>Estrela de cristal: núcleo octaédrico e pontas facetadas em todas as direções, de tamanhos variados.</summary>
-    /// <summary>Pontas da estrela do Caos: direção (x, y, z), comprimento e largura de cada uma.</summary>
-    internal static float[] StarSpikes()
-    {
-        var rnd = new Random(9);
-        const int n = 16;
-        var r = new float[n * 5];
-        for (int i = 0; i < n; i++)
-        {
-            float yy = 1f - (i + 0.5f) / n * 2f, rr = MathF.Sqrt(1f - yy * yy), ph = i * 2.39996f;
-            var d = V3.Normalize(new V3(MathF.Cos(ph) * rr, yy, MathF.Sin(ph) * rr));
-            float flat = 1f - MathF.Abs(d.Z);
-            float len = (0.40f + 0.58f * flat) * (0.70f + 0.40f * (float)rnd.NextDouble());
-            float w = 0.17f + 0.07f * (float)rnd.NextDouble();
-            r[i * 5] = d.X; r[i * 5 + 1] = d.Y; r[i * 5 + 2] = d.Z; r[i * 5 + 3] = len; r[i * 5 + 4] = w;
-        }
-        return r;
-    }
-
-    /// <summary>Estrela de cristal: núcleo octaédrico e pontas facetadas em todas as direções, de tamanhos variados.</summary>
-    internal static Gem3D.Mesh StarMesh()
-    {
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        parts.Add((Gem3D.Octahedron(), V3.Zero, 0.30f));
-        var sp = StarSpikes();
-        for (int i = 0; i < sp.Length / 5; i++)
-        {
-            var d = new V3(sp[i * 5], sp[i * 5 + 1], sp[i * 5 + 2]); float len = sp[i * 5 + 3], w = sp[i * 5 + 4];
-            var m = Gem3D.CrystalPoint(0.30f, -0.95f, 0.15f, 0.95f);
-            var up = V3.UnitY; var ax = V3.Cross(up, d); float dt = V3.Dot(up, d);
-            var q = ax.LengthSquared() < 1e-8f ? (dt > 0 ? System.Numerics.Quaternion.Identity : System.Numerics.Quaternion.CreateFromAxisAngle(V3.UnitX, MathF.PI))
-                                               : System.Numerics.Quaternion.CreateFromAxisAngle(V3.Normalize(ax), MathF.Acos(Math.Clamp(dt, -1f, 1f)));
-            var M = System.Numerics.Matrix4x4.CreateScale(w, len * 0.5f, w) * System.Numerics.Matrix4x4.CreateFromQuaternion(q) * System.Numerics.Matrix4x4.CreateTranslation(d * len * 0.5f);
-            var r = new Gem3D.Mesh();
-            foreach (var v in m.V) r.V.Add(V3.Transform(v, M));
-            foreach (var f in m.F) r.F.Add(f);
-            parts.Add((r, V3.Zero, 1f));
-        }
-        return Gem3D.Merge(parts.ToArray());
-    }
-
-    /// <summary>Faísca de plasma (vertical): risco em zigue-zague com halo roxo.</summary>
-    static float[] ArcBolt(int seed)
-    {
-        var rnd = new Random(seed * 17 + 3);
-        var pts = new List<(float x, float y)>();
-        for (int k = 0; k <= 10; k++) pts.Add((k == 0 || k == 10 ? 0f : ((float)rnd.NextDouble() - 0.5f) * 0.45f, -0.95f + 1.9f * k / 10f));
-        return Paint(64, (x, y) =>
-        {
-            float d = 9f;
-            for (int k = 0; k < 10; k++) d = MathF.Min(d, SegDist(x, y, pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y, out _));
-            float c = MathF.Exp(-Sq(d / 0.035f)), h = MathF.Exp(-Sq(d / 0.16f)) * 0.55f;
-            var col = Mix(Rgb(0xA040FF), Rgb(0xFFF0FF), c);
-            return (col.r, col.g, col.b, Clamp01(c + h));
-        });
-    }
 
     /// <summary>Buraco negro: disco escuro com anel de fótons fino e aceso em volta.</summary>
     static float[] BlackHoleTex() => Paint(S, (x, y) =>
@@ -5901,30 +3655,6 @@ internal static class GemArt
 
     /// <summary>Orbe de vidro (só a casca): borda refratando mais grossa, reflexo de janela, brilho e cáustica embaixo.</summary>
     static float Sm(float a, float b, float v) { float q = Clamp01((v - a) / (b - a)); return q * q * (3f - 2f * q); }
-
-    static float[] GlassOrb(float R, int cDark = 0x6A3A9A, int cLight = 0xE8D8FF, int cCaus = 0xF0C8FF) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y) / R;
-        if (r > 1.02f) return default;
-        float z = MathF.Sqrt(MathF.Max(0f, 1f - r * r));
-        float fres = MathF.Pow(1f - z, 2.2f);
-        var light = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-0.45f, 0.65f, 0.62f));
-        var n = new System.Numerics.Vector3(x / R, y / R, z);
-        var refl = System.Numerics.Vector3.Reflect(-System.Numerics.Vector3.UnitZ, n);
-        // Janela: retângulo claro refletido em cima à esquerda.
-        float win = Sm(0.35f, 0.45f, refl.Y) * (1f - Sm(0.70f, 0.78f, refl.Y)) * Sm(-0.75f, -0.62f, refl.X) * (1f - Sm(-0.30f, -0.18f, refl.X));
-        float bar = Clamp01(1f - MathF.Abs(refl.X + 0.46f) / 0.03f) * win;      // travessa da janela
-        win *= 1f - bar;
-        float spec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, System.Numerics.Vector3.Normalize(light + System.Numerics.Vector3.UnitZ))), 160f);
-        float spec2 = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(0.55f, -0.4f, 0.75f)))), 40f) * 0.35f;
-        // Cáustica: luz concentrada no lado oposto à luz, por dentro da borda.
-        float caus = MathF.Exp(-Sq((r - 0.80f) / 0.08f)) * Clamp01(0.5f + (x * 0.45f - y * 0.65f) / R) * 0.5f;
-        float rimLine = MathF.Exp(-Sq((r - 0.985f) / 0.02f));
-        float a = Clamp01(fres * 0.75f + win * 0.75f + spec + spec2 + caus * 0.6f + rimLine * 0.6f);
-        var c = Mix(Rgb(cDark), Rgb(cLight), Clamp01(win + spec + rimLine * 0.5f));
-        c = Mix(c, Rgb(cCaus), Clamp01(caus));
-        return (c.r, c.g, c.b, a * Clamp01((1.02f - r) * S * 0.3f));
-    });
 
     /// <summary>Pontas para onde a energia tenta escapar (coordenadas do morcego aberto): asas em cima, meio e embaixo.</summary>
     [ThreadStatic] static float[] EnTargets;   // pontos sorteados dentro do gelo (coordenadas do morcego aberto)
@@ -5968,86 +3698,6 @@ internal static class GemArt
         return (c.r, c.g, c.b, Clamp01(f * 1.3f) * cov);
     });
 
-    /// <summary>
-    /// Trinca na superfície do gelo onde a energia bateu: estrela de impacto (riscos que saem do ponto em zigue-zague,
-    /// com arcos ligando), com a aresta branca da fratura, o lado escuro do degrau e a luz azul vazando pela trinca.
-    /// </summary>
-    static float[] EnergyCrack(float[] lm, int ev)
-    {
-        var rnd = new Random(ev * 31 + 7);
-        float tx = EnTargets[ev * 2], ty = EnTargets[ev * 2 + 1];
-        var segs = new List<(float ax, float ay, float bx, float by, float w)>();
-        int rays = 6 + rnd.Next(3);
-        float a0 = (float)rnd.NextDouble() * MathF.Tau;
-        var ringPts = new List<(float x, float y, float ang)>();
-        for (int r = 0; r < rays; r++)
-        {
-            float ang = a0 + r * MathF.Tau / rays + ((float)rnd.NextDouble() - 0.5f) * 0.5f;
-            float len = 0.14f + 0.12f * (float)rnd.NextDouble();
-            float px = tx, py = ty; int steps = 4;
-            for (int k = 0; k < steps; k++)
-            {
-                float aa = ang + ((float)rnd.NextDouble() - 0.5f) * 0.6f, st = len / steps;
-                float nx = px + MathF.Cos(aa) * st, ny = py + MathF.Sin(aa) * st;
-                segs.Add((px, py, nx, ny, 1f - k / (float)steps * 0.6f));
-                if (k == 1) ringPts.Add((nx, ny, ang));
-                px = nx; py = ny;
-            }
-        }
-        // Arcos entre raios vizinhos (o "anel" da estrela de impacto), nem todos.
-        for (int r = 0; r < ringPts.Count; r++)
-        {
-            if (rnd.NextDouble() < 0.35) continue;
-            var p1 = ringPts[r]; var p2 = ringPts[(r + 1) % ringPts.Count];
-            float mx = (p1.x + p2.x) * 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.02f, my = (p1.y + p2.y) * 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.02f;
-            segs.Add((p1.x, p1.y, mx, my, 0.55f)); segs.Add((mx, my, p2.x, p2.y, 0.55f));
-        }
-        var L2 = new System.Numerics.Vector2(-0.57f, 0.82f);
-        // Grade em coordenadas locais com os riscos de cada célula (só testa os riscos perto do pixel).
-        const int GC = 32; const float pad = 0.05f;
-        var cells = new List<int>[GC * GC];
-        for (int si = 0; si < segs.Count; si++)
-        {
-            var (ax, ay, bx2, by2, _) = segs[si];
-            int cx0 = Math.Max(0, (int)((MathF.Min(ax, bx2) - pad + 1f) * 0.5f * GC)), cx1 = Math.Min(GC - 1, (int)((MathF.Max(ax, bx2) + pad + 1f) * 0.5f * GC));
-            int cy0 = Math.Max(0, (int)((MathF.Min(ay, by2) - pad + 1f) * 0.5f * GC)), cy1 = Math.Min(GC - 1, (int)((MathF.Max(ay, by2) + pad + 1f) * 0.5f * GC));
-            for (int cy = cy0; cy <= cy1; cy++) for (int cx = cx0; cx <= cx1; cx++) (cells[cy * GC + cx] ??= new List<int>()).Add(si);
-        }
-        int n = BatTex;
-        var outp = new float[n * n * 4];
-        for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++)
-            {
-                int o = (j * n + i) * 3;
-                float cov = lm[o + 2];
-                if (cov <= 0f) continue;
-                float lx = lm[o], ly = lm[o + 1];
-                int cc = Math.Clamp((int)((ly + 1f) * 0.5f * GC), 0, GC - 1) * GC + Math.Clamp((int)((lx + 1f) * 0.5f * GC), 0, GC - 1);
-                float impact = MathF.Exp(-(Sq(lx - tx) + Sq(ly - ty)) / 0.0015f);
-                float chip = MathF.Exp(-(Sq(lx - tx) + Sq(ly - ty)) / 0.004f);
-                float line = 0f, shade = 0f, glow = 0f;
-                var lst = cells[cc];
-                if (lst != null)
-                    foreach (int si in lst)
-                    {
-                        var (ax, ay, bx2, by2, w) = segs[si];
-                        float d = SegDist(lx, ly, ax, ay, bx2, by2, out _);
-                        float wd = 0.006f + 0.006f * w;
-                        line = MathF.Max(line, MathF.Exp(-Sq(d / wd)) * (0.55f + 0.45f * w));
-                        float sd2 = SegDist(lx + L2.X * 0.010f, ly + L2.Y * 0.010f, ax, ay, bx2, by2, out _);
-                        shade = MathF.Max(shade, MathF.Exp(-Sq(sd2 / (wd * 1.3f))) * w);
-                        glow = MathF.Max(glow, MathF.Exp(-Sq(d / 0.035f)) * w);
-                    }
-                float a = Clamp01(line + shade * 0.6f + glow * 0.45f + chip * 0.7f);
-                if (a < 0.01f) continue;
-                var c = Mix(Rgb(0x1E6CE8), Rgb(0x0A1E46), Clamp01(shade - line));
-                c = Mix(c, Rgb(0xF4FAFF), Clamp01(line * 1.2f + chip * 0.8f + impact));
-                int q = (j * n + i) * 4;
-                outp[q] = c.r; outp[q + 1] = c.g; outp[q + 2] = c.b; outp[q + 3] = a * cov;
-            }
-        return outp;
-    }
-
 
     /// <summary>Ruído suave no tempo (0..1), para coisas que oscilam sem ritmo certo.</summary>
     internal static float SmoothNoise(float x, int seed)
@@ -6056,291 +3706,7 @@ internal static class GemArt
         return GemStyle.Hash(i * 7 + seed * 131) * (1f - f) + GemStyle.Hash((i + 1) * 7 + seed * 131) * f;
     }
 
-    /// <summary>Pontos espalhados dentro de uma peça (pelo alpha): x, y em coordenadas de textura e quão perto da borda.</summary>
-    static float[] InteriorPoints(float[] px, int n)
-    {
-        var l = new List<float>();
-        const int G = 18;
-        for (int j = 1; j < G; j++) for (int i = 1; i < G; i++)
-        {
-            int sx = i * n / G, sy = j * n / G;
-            if (px[(sy * n + sx) * 4 + 3] < 0.5f) continue;
-            // Distância até sair da peça (amostrando em 8 direções).
-            float minD = 1f;
-            for (int a = 0; a < 8; a++)
-            {
-                float ca = MathF.Cos(a * MathF.PI / 4f), sa = MathF.Sin(a * MathF.PI / 4f);
-                for (int st = 1; st <= 12; st++)
-                {
-                    int xx = sx + (int)(ca * st * 3), yy = sy + (int)(sa * st * 3);
-                    if (xx < 0 || yy < 0 || xx >= n || yy >= n || px[(yy * n + xx) * 4 + 3] < 0.3f) { minD = MathF.Min(minD, st / 12f); break; }
-                }
-            }
-            l.Add((sx + 0.5f) / n * 2f - 1f); l.Add((sy + 0.5f) / n * 2f - 1f); l.Add(Clamp01(1f - minD * 2.5f));
-        }
-        return l.ToArray();
-    }
-
-    /// <summary>Bolinha de magia: miolo branco-azulado, halo azul e um véu lilás, com fiapos de luz.</summary>
-    static float[] WispTex() => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y), a = MathF.Atan2(y, x);
-        float core = MathF.Exp(-r * r / 0.025f), halo = MathF.Exp(-r * r / 0.22f) * 0.75f;
-        float fil = MathF.Pow(Clamp01(1f - MathF.Abs(MathF.Sin(a * 3f + r * 6f)) * 4f), 2f) * Clamp01(1f - r) * 0.5f;
-        var c = Mix(Mix(Rgb(0x5A5CFF), Rgb(0x30C8FF), Clamp01(1f - r * 1.3f)), Rgb(0xE8FCFF), core);
-        return (c.r, c.g, c.b, Clamp01(core + halo + fil));
-    });
-
-    /// <summary>
-    /// Luz mágica presa dentro de uma peça de gelo: veios finos de luz azul-clara (com um toque lilás) que seguem
-    /// o formato da peça, mais fortes no miolo e apagando perto das bordas.
-    /// </summary>
-    static float[] IceMagic(float[] src, int sn, int seed) => Paint(S, (x, y) =>
-    {
-        int sx = Math.Clamp((int)((x + 1f) * 0.5f * sn), 0, sn - 1), sy = Math.Clamp((int)((y + 1f) * 0.5f * sn), 0, sn - 1);
-        // Miolo: média do alpha em volta (longe da borda = mais luz).
-        float acc = 0f; int c = 0;
-        for (int dj = -6; dj <= 6; dj += 3) for (int di = -6; di <= 6; di += 3)
-        { int ii = Math.Clamp(sx + di, 0, sn - 1), jj = Math.Clamp(sy + dj, 0, sn - 1); acc += src[(jj * sn + ii) * 4 + 3]; c++; }
-        float a0 = src[(sy * sn + sx) * 4 + 3];
-        float core = Clamp01((acc / c - 0.30f) / 0.55f) * a0;
-        if (core <= 0.001f) return default;
-        float wx = Fbm(x * 2.2f + seed, y * 2.2f - seed) - 0.5f, wy = Fbm(x * 2.2f - seed * 0.7f, y * 2.2f + 3f) - 0.5f;
-        float r = 1f - MathF.Abs(2f * Fbm(x * 4.5f + wx * 2.5f + seed * 1.3f, y * 4.5f + wy * 2.5f) - 1f);
-        float vein = MathF.Pow(r, 6f);
-        float haze = 0.25f + 0.25f * Fbm(x * 3f - seed, y * 3f + seed);
-        var col = Mix(Rgb(0x6CC8FF), Rgb(0xEAF8FF), vein);
-        col = Mix(col, Rgb(0xB49CFF), Clamp01(Fbm(x * 1.5f + 9f + seed, y * 1.5f) - 0.55f) * 0.8f);
-        return (col.r, col.g, col.b, Clamp01(core * (haze + vein * 1.1f)));
-    });
     internal const float BallR = 0.94f;
-
-    /// <summary>Encaixe pintado na esfera: o contorno plano (em arco) é dobrado sobre a bola, como um entalhe curvo.</summary>
-    internal static Func<float, float, float> OnSphere(Func<float, float, float> sd) => (u, v) =>
-    {
-        float q = u * u + v * v;
-        if (q >= BallR * BallR * 0.995f) return 1f;
-        float z = MathF.Sqrt(BallR * BallR - q);
-        float ax = MathF.Atan2(u, z), ay = MathF.Asin(Math.Clamp(v / BallR, -1f, 1f));
-        return MathF.Max(sd(ax * BallR, ay * BallR), MathF.Sqrt(q) - BallR * 0.985f);
-    };
-
-    /// <summary>
-    /// Morcego de cristal (malha). open = 0: asas fechadas envolvendo o corpo como uma capa; 1: abertas.
-    /// Corpo e cabeça facetados, orelhas e presas de cristal, membranas com dobras e os ossos dos dedos em varetas.
-    /// </summary>
-    internal static Gem3D.Mesh CrystalBat(float open, float bend = 0f)
-    {
-        static Gem3D.Mesh Xf(Gem3D.Mesh m, System.Numerics.Matrix4x4 M) { var r = new Gem3D.Mesh(); foreach (var v in m.V) r.V.Add(System.Numerics.Vector3.Transform(v, M)); foreach (var f in m.F) r.F.Add(f); return r; }
-        static System.Numerics.Quaternion FromTo(V3 a, V3 b)
-        {
-            a = V3.Normalize(a); b = V3.Normalize(b); var ax = V3.Cross(a, b); float d = V3.Dot(a, b);
-            if (ax.LengthSquared() < 1e-8f) return d > 0 ? System.Numerics.Quaternion.Identity : System.Numerics.Quaternion.CreateFromAxisAngle(V3.UnitX, MathF.PI);
-            return System.Numerics.Quaternion.CreateFromAxisAngle(V3.Normalize(ax), MathF.Acos(Math.Clamp(d, -1f, 1f)));
-        }
-        static Gem3D.Mesh Rod(V3 a, V3 b, float w) => Xf(Gem3D.CrystalPoint(0.30f, -0.95f, 0.6f, 0.95f),
-            System.Numerics.Matrix4x4.CreateScale(w, (b - a).Length() * 0.5f, w) * System.Numerics.Matrix4x4.CreateFromQuaternion(FromTo(V3.UnitY, b - a)) * System.Numerics.Matrix4x4.CreateTranslation((a + b) * 0.5f + new V3(0, 0, 0.01f)));
-        var parts = new List<(Gem3D.Mesh, V3, float)>();
-        parts.Add((Gem3D.Ellipsoid(new V3(0.12f, 0.19f, 0.10f), 6, 4), new V3(0, -0.05f, 0), 1f));
-        parts.Add((Xf(Gem3D.CrystalPoint(0.30f, -0.85f, 0.0f, 0.9f), System.Numerics.Matrix4x4.CreateScale(0.12f, -0.16f, 0.10f) * System.Numerics.Matrix4x4.CreateTranslation(0, -0.22f, 0)), V3.Zero, 1f));
-        parts.Add((Gem3D.Ellipsoid(new V3(0.095f, 0.085f, 0.085f), 6, 4), new V3(0, 0.19f, 0.02f), 1f));
-        for (int s = -1; s <= 1; s += 2)
-        {
-            parts.Add((Xf(Gem3D.CrystalPoint(0.30f, -0.6f, -0.1f, 0.95f), System.Numerics.Matrix4x4.CreateScale(0.10f, 0.12f, 0.06f) * System.Numerics.Matrix4x4.CreateRotationZ(-s * 0.35f) * System.Numerics.Matrix4x4.CreateTranslation(s * 0.055f, 0.29f, 0f)), V3.Zero, 1f));
-            parts.Add((Xf(Gem3D.CrystalPoint(0.30f, -0.2f, 0.2f, 0.9f), System.Numerics.Matrix4x4.CreateScale(0.02f, -0.05f, 0.02f) * System.Numerics.Matrix4x4.CreateTranslation(s * 0.025f, 0.135f, 0.09f)), V3.Zero, 1f));
-        }
-        float fold = 1f - open;
-        for (int s = -1; s <= 1; s += 2)
-        {
-            var sh = new V3(s * 0.10f, 0.10f, 0f);
-            var pts = new List<V3> { new(s * 0.10f, 0.12f, 0), new(s * 0.42f, 0.34f, 0.02f), new(s * 0.86f, 0.36f, 0.05f), new(s * 0.66f, 0.12f, -0.03f), new(s * 0.92f, 0.00f, 0.05f), new(s * 0.62f, -0.12f, -0.03f), new(s * 0.74f, -0.30f, 0.05f), new(s * 0.46f, -0.26f, -0.03f), new(s * 0.40f, -0.46f, 0.04f), new(s * 0.22f, -0.32f, -0.02f), new(s * 0.10f, -0.24f, 0f) };
-            // Dobrada: a asa encolhe, cai um pouco e envolve o corpo pela frente como uma capa.
-            var M = System.Numerics.Matrix4x4.CreateTranslation(-sh) * System.Numerics.Matrix4x4.CreateScale(1f - 0.35f * fold, 1f - 0.1f * fold, 1f)
-                  * System.Numerics.Matrix4x4.CreateRotationZ(-s * fold * 0.55f) * System.Numerics.Matrix4x4.CreateRotationY(s * fold * 2.35f)
-                  * System.Numerics.Matrix4x4.CreateTranslation(sh + new V3(0, 0, 0.03f * fold));
-            var m = new Gem3D.Mesh(); foreach (var p in pts) m.V.Add(V3.Transform(p, M));
-            for (int i = 2; i < pts.Count - 1; i++) m.F.Add((1, i, i + 1, 0));
-            m.F.Add((0, 1, pts.Count - 1, 0));
-            parts.Add((m, V3.Zero, 1f));
-            foreach (int ti in new[] { 2, 4, 6, 8 }) parts.Add((Rod(V3.Transform(pts[1], M), V3.Transform(pts[ti], M), 0.035f), V3.Zero, 1f));
-            parts.Add((Rod(V3.Transform(pts[0], M), V3.Transform(pts[1], M), 0.045f), V3.Zero, 1f));
-        }
-        var mesh = Xf(Gem3D.Merge(parts.ToArray()), System.Numerics.Matrix4x4.CreateScale(1.22f - 0.18f * open) * System.Numerics.Matrix4x4.CreateTranslation(0, 0.05f, 0));
-        if (bend > 0f)
-        {
-            // Deitado na pedra: cada ponto é dobrado sobre a esfera (x, y viram arco na superfície), então as asas
-            // abraçam a curva da bola e somem para trás nas bordas, como se estivesse grudado nela.
-            for (int i = 0; i < mesh.V.Count; i++)
-            {
-                var v = mesh.V[i];
-                float ax = v.X / BallR, ay = v.Y / BallR;
-                var n = new V3(MathF.Sin(ax) * MathF.Cos(ay), MathF.Sin(ay), MathF.Cos(ax) * MathF.Cos(ay));
-                var onSphere = n * (BallR + 0.03f + v.Z) - new V3(0, 0, BallR);
-                mesh.V[i] = V3.Lerp(v, onSphere, bend);
-            }
-        }
-        return mesh;
-    }
-
-    /// <summary>
-    /// Distância com sinal a partir do contorno de uma textura (alpha &gt; 0.4 = dentro), já engordada em "grow",
-    /// para fazer o encaixe no formato exato de uma peça 3D renderizada.
-    /// </summary>
-    internal static Func<float, float, float> SdfFromAlpha(float[] px, int n, float grow, bool round = true)
-    {
-        const int G = 256;
-        var inside = new bool[G * G];
-        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
-        {
-            int sx = Math.Min(n - 1, (int)((i + 0.5f) / G * n)), sy = Math.Min(n - 1, (int)((j + 0.5f) / G * n));
-            inside[j * G + i] = px[(sy * n + sx) * 4 + 3] > 0.4f;
-        }
-        var edge = new List<(float x, float y)>();
-        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
-        {
-            if (!inside[j * G + i]) continue;
-            bool b = i == 0 || j == 0 || i == G - 1 || j == G - 1 || !inside[j * G + i - 1] || !inside[j * G + i + 1] || !inside[(j - 1) * G + i] || !inside[(j + 1) * G + i];
-            if (b) edge.Add(((i + 0.5f) / G * 2f - 1f, (j + 0.5f) / G * 2f - 1f));
-        }
-        var d = new float[G * G];
-        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
-        {
-            float x = (i + 0.5f) / G * 2f - 1f, y = (j + 0.5f) / G * 2f - 1f, best = 9f;
-            foreach (var (ex, ey) in edge) { float q = (x - ex) * (x - ex) + (y - ey) * (y - ey); if (q < best) best = q; }
-            d[j * G + i] = (inside[j * G + i] ? -1f : 1f) * MathF.Sqrt(best) - grow;
-        }
-        // Suaviza um pouco (o contorno do morcego tem pontas finas demais para uma parede de encaixe).
-        var sm = new float[G * G];
-        for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
-        {
-            float acc = 0f; int c = 0;
-            int rr = round ? 2 : 1;
-            for (int dj = -rr; dj <= rr; dj++) for (int di = -rr; di <= rr; di++)
-            { int ii = Math.Clamp(i + di, 0, G - 1), jj = Math.Clamp(j + dj, 0, G - 1); acc += d[jj * G + ii]; c++; }
-            sm[j * G + i] = acc / c;
-        }
-        // Arredonda o contorno (duas passadas a mais): parede de encaixe não acompanha recortes finos.
-        for (int pass = 0; pass < (round ? 2 : 0); pass++)
-        {
-            var tmp = (float[])sm.Clone();
-            for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
-            {
-                float acc = 0f; int c = 0;
-                for (int dj = -2; dj <= 2; dj++) for (int di = -2; di <= 2; di++)
-                { int ii = Math.Clamp(i + di, 0, G - 1), jj = Math.Clamp(j + dj, 0, G - 1); acc += tmp[jj * G + ii]; c++; }
-                sm[j * G + i] = acc / c;
-            }
-        }
-        return (x, y) =>
-        {
-            if (x < -1f || x > 1f || y < -1f || y > 1f) return 1f;
-            float fx = Math.Clamp((x + 1f) * 0.5f * G - 0.5f, 0f, G - 1.001f), fy = Math.Clamp((y + 1f) * 0.5f * G - 0.5f, 0f, G - 1.001f);
-            int i0 = (int)fx, j0 = (int)fy; float tx = fx - i0, ty = fy - j0;
-            float a = sm[j0 * G + i0] + (sm[j0 * G + i0 + 1] - sm[j0 * G + i0]) * tx;
-            float b = sm[(j0 + 1) * G + i0] + (sm[(j0 + 1) * G + i0 + 1] - sm[(j0 + 1) * G + i0]) * tx;
-            return a + (b - a) * ty;
-        };
-    }
-
-    /// <summary>3D: só o vulto do vampiro (o bloco de gelo transparente é desenhado por cima).</summary>
-    static float[] VampInnerTex() => Paint(S, (x, y) =>
-    {
-        float vs = VampSilhouette(x, y + 0.05f);
-        float shadow = Clamp01(0.5f - vs / 0.03f);
-        if (shadow <= 0f) return default;
-        var c = Mix(Rgb(0x0A1226), Rgb(0x1A2A48), Clamp01(y * 0.5f + 0.5f));
-        float arm = Clamp01(0.5f - VampArms(x, y + 0.05f) / 0.02f) * shadow;
-        c = Mix(c, Rgb(0x34507E), arm * 0.8f);
-        return (c.r, c.g, c.b, shadow * 0.95f);
-    });
-
-    /// <summary>Gelo transparente: partes escuras deixam ver o que está dentro, brilhos e arestas ficam sólidos.</summary>
-    static void IceClear(float[] px, float base0 = 0.28f)
-    {
-        for (int i = 0; i < px.Length; i += 4)
-        {
-            if (px[i + 3] <= 0f) continue;
-            float l = MathF.Max(px[i], MathF.Max(px[i + 1], px[i + 2]));
-            px[i + 3] *= Clamp01(base0 + 1.8f * Sq(Clamp01((l - 0.55f) / 0.45f)));
-        }
-    }
-
-    /// <summary>Olhos do vampiro se abrindo: dois riscos acesos em azul-gelo.</summary>
-    static float[] VampEyesTex() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x), yy = y;
-        float eye = Len((ax - 0.050f) / 0.030f, (yy - 0.335f) / 0.011f) - 1f;
-        float glow = Clamp01(1f - Len((ax - 0.050f) / 0.10f, (yy - 0.335f) / 0.05f));
-        float core = Cover(eye * 0.03f, S);
-        var c = Mix(Rgb(0x40D8FF), Rgb(0xF0FFFF), core);
-        return (c.r, c.g, c.b, Math.Max(core, glow * glow * 0.8f));
-    });
-
-    /// <summary>Trincas no bloco do vampiro (saem da borda).</summary>
-    static float[] IceBlockCracks(int stage)
-    {
-        var rng = new Random(53);
-        var lines = new List<(float x, float y)[]>();
-        for (int i = 0; i < 7; i++)
-        {
-            float a0 = i * MathF.Tau / 7f + (float)rng.NextDouble() * 0.5f;
-            float r0 = 0.02f; float dx = MathF.Cos(a0), dy = MathF.Sin(a0);
-            while (r0 < 1.2f && IceBlockShape(dx * r0, dy * r0) < -0.03f) r0 += 0.01f;
-            float cx = dx * r0, cy = dy * r0, a = a0 + MathF.PI;
-            var pts = new List<(float, float)> { (cx, cy) };
-            for (int k = 0; k < 2 + 2 * stage; k++)
-            {
-                a += ((float)rng.NextDouble() - 0.5f) * 0.9f;
-                cx += MathF.Cos(a) * 0.07f; cy += MathF.Sin(a) * 0.07f;
-                pts.Add((cx, cy));
-            }
-            lines.Add(pts.ToArray());
-        }
-        return CrackLines(lines, 0.006f, 1.4f, 0xD8F4FF);
-    }
-
-    /// <summary>Caixão de vampiro (estreito em cima e embaixo, ombros largos).</summary>
-    static float Coffin(float x, float y) => PolyN(x, y, new[] { -0.24f, 0.86f, 0.24f, 0.86f, 0.46f, 0.44f, 0.28f, -0.86f, -0.28f, -0.86f, -0.46f, 0.44f });
-
-    /// <summary>
-    /// Runas sagradas e vampíricas ao mesmo tempo: cada uma junta um símbolo de luz (cruz, auréola, sol, asas)
-    /// com um vampírico (presas, gota de sangue, lua, morcego). Nove desenhos diferentes.
-    /// </summary>
-    static List<(float, float, float, float)> HolyVampRune(int i)
-    {
-        var l = new List<(float, float, float, float)>();
-        void S(float a, float b, float c, float d) => l.Add((a, b, c, d));
-        void Fangs(float y) { S(-0.28f, y, -0.18f, y - 0.30f); S(-0.18f, y - 0.30f, -0.08f, y); S(0.08f, y, 0.18f, y - 0.30f); S(0.18f, y - 0.30f, 0.28f, y); }
-        void Drop(float cx, float cy, float r) { Arc(l, cx, cy, r, 200f, 340f + 360f - 360f, 8); Arc(l, cx, cy, r, -160f, 20f, 8); S(cx - r * 0.94f, cy - r * 0.34f, cx, cy + r * 1.6f); S(cx + r * 0.94f, cy - r * 0.34f, cx, cy + r * 1.6f); }
-        void Wings(float y) { S(-0.15f, y, -0.55f, y + 0.25f); S(-0.55f, y + 0.25f, -0.45f, y + 0.05f); S(-0.45f, y + 0.05f, -0.70f, y + 0.12f); S(-0.70f, y + 0.12f, -0.50f, y - 0.15f);
-                              S(0.15f, y, 0.55f, y + 0.25f); S(0.55f, y + 0.25f, 0.45f, y + 0.05f); S(0.45f, y + 0.05f, 0.70f, y + 0.12f); S(0.70f, y + 0.12f, 0.50f, y - 0.15f); }
-        switch (i % 9)
-        {
-            case 0:   // cruz com auréola e presas
-                S(0f, -0.55f, 0f, 0.55f); S(-0.35f, 0.20f, 0.35f, 0.20f); Arc(l, 0f, 0.72f, 0.16f, 0f, 360f, 12); Fangs(-0.55f); break;
-            case 1:   // ankh com asas de morcego
-                Arc(l, 0f, 0.50f, 0.20f, 0f, 360f, 12); S(0f, 0.30f, 0f, -0.80f); S(-0.32f, 0.18f, 0.32f, 0.18f); Wings(-0.25f); break;
-            case 2:   // lua crescente atravessada por uma lâmina, cruz no topo
-                Arc(l, 0f, 0f, 0.50f, 60f, 300f, 14); Arc(l, 0.18f, 0f, 0.40f, 80f, 280f, 12); S(0f, -0.75f, 0f, 0.55f); S(-0.14f, 0.70f, 0.14f, 0.70f); S(0f, 0.55f, 0f, 0.85f); break;
-            case 3:   // gota de sangue com a cruz dentro
-                Drop(0f, -0.25f, 0.42f); S(0f, -0.45f, 0f, 0.20f); S(-0.18f, -0.08f, 0.18f, -0.08f); break;
-            case 4:   // sol com raios e presas penduradas
-                Arc(l, 0f, 0.25f, 0.26f, 0f, 360f, 14);
-                for (int k = 0; k < 8; k++) { float a = k * MathF.PI / 4f; S(MathF.Cos(a) * 0.34f, 0.25f + MathF.Sin(a) * 0.34f, MathF.Cos(a) * 0.52f, 0.25f + MathF.Sin(a) * 0.52f); }
-                Fangs(-0.25f); break;
-            case 5:   // haste alada com losango no topo
-                S(0f, -0.80f, 0f, 0.40f); S(0f, 0.40f, -0.16f, 0.60f); S(-0.16f, 0.60f, 0f, 0.80f); S(0f, 0.80f, 0.16f, 0.60f); S(0.16f, 0.60f, 0f, 0.40f);
-                Arc(l, -0.40f, 0.05f, 0.38f, -20f, 100f, 8); Arc(l, 0.40f, 0.05f, 0.38f, 80f, 200f, 8); break;
-            case 6:   // cálice com gota caindo
-                S(-0.40f, 0.30f, 0.40f, 0.30f); Arc(l, 0f, 0.30f, 0.40f, 180f, 360f, 10); S(0f, -0.10f, 0f, -0.60f); S(-0.28f, -0.70f, 0.28f, -0.70f); Drop(0f, 0.62f, 0.10f); break;
-            case 7:   // olho de luz com pupila de vampiro e raios
-                Arc(l, 0f, -0.45f, 0.75f, 52f, 128f, 10); Arc(l, 0f, 0.45f, 0.75f, 232f, 308f, 10); S(0f, -0.22f, 0f, 0.22f);
-                S(0f, 0.40f, 0f, 0.65f); S(-0.30f, 0.32f, -0.45f, 0.55f); S(0.30f, 0.32f, 0.45f, 0.55f); break;
-            default:  // cruz dupla sobre asas de morcego
-                S(0f, -0.70f, 0f, 0.75f); S(-0.22f, 0.50f, 0.22f, 0.50f); S(-0.36f, 0.20f, 0.36f, 0.20f); Wings(-0.55f); break;
-        }
-        return l;
-    }
 
     static List<(float, float, float, float)> Arc(List<(float, float, float, float)> l, float cx, float cy, float r, float a0, float a1, int n = 10)
     {
@@ -6349,22 +3715,6 @@ internal static class GemArt
             float u0 = (a0 + (a1 - a0) * i / n) * MathF.PI / 180f, u1 = (a0 + (a1 - a0) * (i + 1) / n) * MathF.PI / 180f;
             l.Add((cx + MathF.Cos(u0) * r, cy + MathF.Sin(u0) * r, cx + MathF.Cos(u1) * r, cy + MathF.Sin(u1) * r));
         }
-        return l;
-    }
-
-    /// <summary>Runa vampírica principal (original): lua crescente, asas de morcego, gota e presas.</summary>
-    static List<(float, float, float, float)> MainRune()
-    {
-        var l = new List<(float, float, float, float)>
-        {
-            (0f, -0.46f, 0f, 0.40f),                                   // haste
-            (0f, 0.14f, -0.20f, 0.26f), (-0.20f, 0.26f, -0.32f, 0.20f), (-0.32f, 0.20f, -0.26f, 0.08f), (-0.26f, 0.08f, -0.17f, 0.10f), (-0.17f, 0.10f, -0.10f, 0.03f),
-            (0f, 0.14f, 0.20f, 0.26f), (0.20f, 0.26f, 0.32f, 0.20f), (0.32f, 0.20f, 0.26f, 0.08f), (0.26f, 0.08f, 0.17f, 0.10f), (0.17f, 0.10f, 0.10f, 0.03f),
-            (-0.16f, -0.38f, 0.16f, -0.38f),                           // barra das presas
-            (-0.09f, -0.38f, -0.05f, -0.58f), (0.09f, -0.38f, 0.05f, -0.58f),   // presas
-            (0f, -0.05f, -0.06f, -0.15f), (-0.06f, -0.15f, 0f, -0.24f), (0f, -0.24f, 0.06f, -0.15f), (0.06f, -0.15f, 0f, -0.05f),   // gota/losango
-        };
-        Arc(l, 0f, 0.58f, 0.18f, 200f, 340f, 12);                      // lua com as pontas para cima
         return l;
     }
 
@@ -6410,329 +3760,7 @@ internal static class GemArt
         return (c.r, c.g, c.b, Clamp01(Math.Max(core, glow ? halo : 0f)));
     });
 
-    /// <summary>Placa de gelo claro (chanfro facetado, geada no centro) com a runa entalhada.</summary>
-    static float[] RuneTablet(bool polished)
-    {
-        var rune = MainRune();
-        return Paint(S, (x, y) =>
-        {
-            float d = Coffin(x, y);
-            float a = Cover(d, S);
-            if (a <= 0f) return default;
-            // Chanfro: faixa perto da borda, iluminada conforme o lado (luz de cima à esquerda).
-            const float h = 0.01f;
-            float nx = Coffin(x + h, y) - Coffin(x - h, y), ny = Coffin(x, y + h) - Coffin(x, y - h);
-            float nl = MathF.Sqrt(nx * nx + ny * ny) + 1e-5f; nx /= nl; ny /= nl;
-            float bevel = Clamp01(1f + d / 0.10f);
-            float lit = Clamp01(0.5f + 0.5f * (-nx * 0.6f + ny * 0.8f));
-            float n = Fbm(x * 6f + 2f, y * 6f - 3f);
-            var face = Mix(Rgb(0x4E96D2), Rgb(0xB8E0F8), Clamp01(0.35f + 0.5f * n + 0.2f * y));
-            var bev = Mix(Rgb(0x3E86C8), Rgb(polished ? 0xFFFFFF : 0xEAF8FF), lit);
-            var c = bevel > 0.01f ? Mix(face, bev, MathF.Min(1f, bevel * 1.6f)) : face;
-            float inner = Clamp01(1f - MathF.Abs(d + 0.10f) / 0.008f);
-            c = Mix(c, Rgb(0xFFFFFF), inner * 0.5f);
-            // Entalhe da runa: sulco azul profundo com borda clara.
-            float rd = SegDist(rune, x, y);
-            float groove = Clamp01(1f - (rd - 0.040f) / 0.008f);
-            float lip = Clamp01(1f - MathF.Abs(rd - 0.052f) / 0.012f);
-            float shadowSide = Clamp01(1f - MathF.Abs(SegDist(rune, x + 0.012f, y - 0.012f) - 0.040f) / 0.010f);
-            c = Mix(c, Mix(Rgb(0x061A40), Rgb(0x0E3A78), Clamp01(rd / 0.04f)), groove);   // sulco azul-marinho
-            c = Mix(c, Rgb(0x2A5C96), shadowSide * 0.5f * (1f - groove));                  // sombra do entalhe
-            c = Mix(c, Rgb(0xFFFFFF), lip * 0.6f * (1f - groove));
-            float rim = Clamp01(1f - MathF.Abs(d + 0.008f) / 0.010f);
-            c = Mix(c, Rgb(0x1E5A94), rim * 0.8f);
-            float sx = x + 0.22f, sy = y - 0.52f;
-            float star = Clamp01(1f - Len(sx, sy) / 0.035f) + Clamp01(1f - MathF.Abs(sx) / 0.009f) * Clamp01(1f - MathF.Abs(sy) / 0.10f)
-                       + Clamp01(1f - MathF.Abs(sy) / 0.009f) * Clamp01(1f - MathF.Abs(sx) / 0.10f);
-            c = Mix(c, (1f, 1f, 1f), Clamp01(star) * (polished ? 0.9f : 0.6f));
-            return (c.r, c.g, c.b, a * 0.96f);
-        });
-    }
-
-    /// <summary>Círculo de runas: dois anéis finos com marcas.</summary>
-    static float[] RuneCircleTex(int c0 = 0x4ADCFF, int c1 = 0xE8FCFF) => Paint(256, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float a = Math.Max(Clamp01(1f - MathF.Abs(r - 0.92f) / 0.010f), Clamp01(1f - MathF.Abs(r - 0.70f) / 0.008f) * 0.8f);
-        float ticks = Clamp01(1f - MathF.Abs(MathF.Sin(ang * 24f)) / 0.06f) * Clamp01(1f - MathF.Abs(r - 0.81f) / 0.05f);
-        float dots = Clamp01(1f - Len(r - 0.81f, MathF.Sin(ang * 8f) * 0.8f) / 0.02f);
-        a = Math.Max(a, Math.Max(ticks * 0.7f, dots));
-        var c = Mix(Rgb(c0), Rgb(c1), a);
-        float glow = Clamp01(1f - MathF.Abs(r - 0.92f) / 0.05f) * 0.3f;
-        return (c.r, c.g, c.b, Math.Max(a, glow));
-    });
-
-    /// <summary>Coração (dois lóbulos e ponta para baixo).</summary>
-    static float HeartShape(float x, float y)
-    {
-        // Coração clássico: (x² + y² − 1)³ − x²·y³ ≤ 0, convertido em distância aproximada.
-        static float F(float X, float Y) { float q = X * X + Y * Y - 1f; return q * q * q - X * X * Y * Y * Y; }
-        const float k = 0.66f;
-        float X = x / (k * 0.92f), Y = (y + 0.06f) / (k * 1.08f);
-        float f = F(X, Y);
-        const float h = 0.004f;
-        float gx = (F(X + h, Y) - F(X - h, Y)) / (2f * h), gy = (F(X, Y + h) - F(X, Y - h)) / (2f * h);
-        return f / MathF.Max(MathF.Sqrt(gx * gx + gy * gy), 0.3f) * k;
-    }
-
-    /// <summary>Coração de gelo escuro: quatro faces (lóbulos e metades de baixo), arestas ciano.</summary>
-    static float[] HeartIceTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float d = HeartShape(x, y);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float split = 0.18f - 0.30f * MathF.Abs(x);           // divisa entre lóbulos e parte de baixo
-        bool upper = y > split, left = x < 0f;
-        float lit = upper ? (left ? 0.85f : 0.45f) : (left ? 0.55f : 0.15f);
-        var dark = Rgb(0x02060F); var mid = Rgb(0x0A1A3A); var light = Rgb(polished ? 0x2E5C9A : 0x234A80);
-        var c = lit > 0.5f ? Mix(mid, light, (lit - 0.5f) * 2f) : Mix(dark, mid, lit * 2f);
-        c = Mix(c, Rgb(0x010309), Clamp01(1f - MathF.Abs(Fbm(x * 5f + 3f, y * 5f - 2f) - 0.5f) / 0.02f) * 0.6f);
-        float ridge = Math.Max(Clamp01(1f - MathF.Abs(x) / 0.010f) * Clamp01((0.30f - y) * 3f), Clamp01(1f - MathF.Abs(y - split) / 0.010f));
-        c = Mix(c, Rgb(0x7ADFFF), ridge * 0.7f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.014f) / 0.014f);
-        c = Mix(c, Rgb(0x8AE8FF), rim * 0.85f);
-        float outer = Clamp01(1f - MathF.Abs(d + 0.003f) / 0.006f);
-        c = Mix(c, Rgb(0x020814), outer * 0.8f);
-        float sx = x + 0.30f, sy = y - 0.32f;
-        float star = Clamp01(1f - Len(sx, sy) / 0.04f) + Clamp01(1f - MathF.Abs(sx) / 0.01f) * Clamp01(1f - MathF.Abs(sy) / 0.12f)
-                   + Clamp01(1f - MathF.Abs(sy) / 0.01f) * Clamp01(1f - MathF.Abs(sx) / 0.12f);
-        c = Mix(c, Rgb(0xE8FAFF), Clamp01(star) * (polished ? 0.9f : 0.6f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    static float[] CrackLines(List<(float x, float y)[]> lines, float width, float clipR, int color) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > clipR) return default;
-        float d = 9f;
-        foreach (var pts in lines)
-            for (int j = 0; j + 1 < pts.Length; j++)
-                d = MathF.Min(d, Seg(x, y, pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y) - width * (1f - j / (float)pts.Length * 0.7f));
-        float core = Clamp01(0.5f - d * S * 0.5f);
-        float glow = MathF.Exp(-Math.Max(d, 0f) / 0.03f) * 0.6f;
-        var c = Mix(Rgb(color), (1f, 1f, 1f), core * 0.6f);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(core, glow)) * Clamp01((clipR - r) / 0.03f));
-    });
-
-    /// <summary>Lago congelado: rachaduras saindo do centro, maiores a cada estágio.</summary>
-    static float[] LakeCrackTex(int stage)
-    {
-        var rng = new Random(77);
-        var lines = new List<(float x, float y)[]>();
-        int n = 7;
-        float len = 0.30f + 0.20f * stage;
-        for (int i = 0; i < n; i++)
-        {
-            float a = i * MathF.Tau / n + (float)rng.NextDouble() * 0.5f;
-            float cx = MathF.Cos(a) * 0.30f, cy = MathF.Sin(a) * 0.30f;
-            var pts = new List<(float, float)> { (cx, cy) };
-            int steps = 3 + 2 * stage;
-            for (int k = 0; k < steps; k++)
-            {
-                a += ((float)rng.NextDouble() - 0.5f) * 0.7f;
-                cx += MathF.Cos(a) * len / 7f; cy += MathF.Sin(a) * len / 7f;
-                pts.Add((cx, cy));
-                if (k == 2 && stage >= 2) lines.Add(new[] { (cx, cy), (cx + MathF.Cos(a + 0.8f) * 0.12f, cy + MathF.Sin(a + 0.8f) * 0.12f) });
-            }
-            lines.Add(pts.ToArray());
-        }
-        return CrackLines(lines, 0.008f, 0.92f, 0x8AE8FF);
-    }
-
-    /// <summary>Armadura de gelo escuro: placas em volta da bola e ombreiras pontudas.</summary>
-    static float[] ArmorTex() => Paint(256, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(x, y);      // 0 = cima
-        float ball = 0.47f / 0.875f;                          // raio da bola nesta textura
-        float aa = MathF.Abs(ang);
-        float seg = ang / (MathF.Tau / 10f); float f = seg - MathF.Floor(seg);
-        float gap = MathF.Min(f, 1f - f) * MathF.Tau / 10f * r;  // distância até a divisa entre placas
-        float inner = ball + 0.04f, outer = ball + 0.20f + 0.04f * MathF.Cos(ang * 2f);
-        // Ombreiras: pontas subindo a ~50° de cada lado.
-        float spikeA = MathF.Abs(aa - 0.85f);
-        outer += Clamp01(1f - spikeA / 0.22f) * 0.30f;
-        float d = MathF.Max(inner - r, r - outer);
-        if (aa > 2.6f) d = MathF.Max(d, (aa - 2.6f) * 0.5f);   // aberta embaixo
-        float a = Cover(d * 0.7f, 256);
-        if (a <= 0f) return default;
-        // Faces: metade interna clara, externa escura (chanfro), com runas finas acesas.
-        float mid = (inner + outer) * 0.5f;
-        bool lit = (r < mid) == (x < 0f);
-        var c = lit ? Mix(Rgb(0x0E2450), Rgb(0x3A6AA8), Clamp01(y + 0.6f)) : Mix(Rgb(0x02060F), Rgb(0x14325E), Clamp01(y + 0.6f));
-        float ridge = Clamp01(1f - MathF.Abs(r - mid) / 0.006f);
-        c = Mix(c, Rgb(0x7ADFFF), ridge * 0.6f);
-        float rune = Clamp01(1f - MathF.Abs(MathF.Sin(ang * 14f)) / 0.12f) * Clamp01(1f - MathF.Abs(r - mid - 0.04f) / 0.02f);
-        c = Mix(c, Rgb(0xBFF4FF), rune * 0.7f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.01f) / 0.012f);
-        c = Mix(c, Rgb(0x9AF0FF), rim * 0.9f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Nuvens de neve em espiral (olho do furacão no meio).</summary>
-    static float[] StormTex(float seed, float twist) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.93f) return default;
-        float ang = MathF.Atan2(y, x);
-        float sp = ang + MathF.Log(Math.Max(r, 0.02f)) * twist;
-        float n = Fbm(MathF.Cos(sp) * 1.8f + seed, MathF.Sin(sp) * 1.8f + r * 2.5f);
-        float arms = 0.5f + 0.5f * MathF.Sin(sp * 3f);
-        float dens = Clamp01((n * 0.6f + arms * 0.5f - 0.45f) * 2.2f);
-        float eye = Clamp01((r - 0.10f) / 0.12f);
-        float a = dens * eye * Clamp01((0.93f - r) / 0.05f) * 0.9f;
-        var c = Mix(Rgb(0x8AB8E0), Rgb(0xF4FAFF), dens);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Faixas de vento curvas em volta.</summary>
-    static float[] WindTex() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float a = 0f;
-        for (int k = 0; k < 5; k++)
-        {
-            float rr = 0.55f + 0.08f * k;
-            float a0 = k * 1.3f;
-            float da = ang - a0; da -= MathF.Floor(da / MathF.Tau) * MathF.Tau;
-            float arc = Clamp01(1f - da / 1.6f) * Clamp01(da / 0.2f);
-            a = Math.Max(a, Clamp01(1f - MathF.Abs(r - rr) / 0.012f) * arc);
-        }
-        return (0.9f, 0.97f, 1f, a * 0.7f);
-    });
-
-    /// <summary>Lâmina de neve (meia-lua fina).</summary>
-    static float[] BladeTex() => Paint(64, (x, y) =>
-    {
-        float d = MathF.Max(Len(x, y + 0.6f) - 1.2f, -(Len(x, y + 0.9f) - 1.25f));
-        d = MathF.Max(d, MathF.Abs(x) - 0.95f);
-        float a = Cover(d * 0.5f, 64);
-        var c = Mix(Rgb(0x8AD8FF), (1f, 1f, 1f), Clamp01(1f - MathF.Abs(x)));
-        return (c.r, c.g, c.b, a * Clamp01(1f - MathF.Abs(x) * 0.8f));
-    });
-
-    /// <summary>Redemoinho de neve vertical (mais largo em cima); phase desloca as faixas.</summary>
-    static float[] TornadoTex(float phase) => Paint(S, (x, y) =>
-    {
-        float u = (y + 1f) * 0.5f;                                  // 0 base .. 1 topo
-        float cx = 0.10f * MathF.Sin(u * 5f + phase * MathF.Tau);
-        float w = 0.10f + 0.55f * u * u;
-        float k = (x - cx) / w;
-        if (MathF.Abs(k) > 1f) return default;
-        float bands = 0.5f + 0.5f * MathF.Sin((y * 9f - phase * MathF.Tau) + k * 2.2f);
-        float n = Fbm(k * 2f + phase * 4f, y * 4f - phase * 3f);
-        float edge = 1f - k * k;
-        float a = edge * (0.35f + 0.65f * bands * n) * Clamp01(u / 0.1f) * Clamp01((1f - u) / 0.15f + 0.3f) * 0.85f;
-        var c = Mix(Rgb(0x8AB8E0), Rgb(0xF4FAFF), bands);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Anel de vento elíptico com uma abertura (girando = trocar a fase).</summary>
-    static float[] SwirlRing(float phase) => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x) - phase;
-        ang -= MathF.Floor(ang / MathF.Tau) * MathF.Tau;
-        float ring = Clamp01(1f - MathF.Abs(r - 0.80f) / 0.12f);
-        float tail = Clamp01(ang / 4.6f);                    // vai clareando ao longo do giro, com uma abertura
-        float front = y < 0f ? 1f : 0.55f;                   // parte da frente mais forte
-        float a = ring * tail * tail * front;
-        return (0.92f, 0.97f, 1f, a);
-    });
-
-    /// <summary>Bloco de gelo transparente quadrado (bordas chanfradas, bolhas presas).</summary>
-    static float[] BlockTex(float half) => Paint(S, (x, y) =>
-    {
-        float d = Box(x, y, half, half) - 0.06f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float bevel = Clamp01(1f - (-d) / 0.08f);
-        var c = Mix(Rgb(0xA8D8F8), (1f, 1f, 1f), bevel * 0.6f);
-        float alpha = 0.16f + 0.55f * bevel * bevel;
-        // Brilho diagonal no vidro e bolhas.
-        float diag = Clamp01(1f - MathF.Abs(x + y - 0.5f) / 0.06f) * 0.35f + Clamp01(1f - MathF.Abs(x + y - 0.75f) / 0.025f) * 0.3f;
-        alpha = Math.Max(alpha, diag);
-        float bub = 0f;
-        for (int k = 0; k < 9; k++)
-        {
-            float bx = (GemStyle.Hash(k * 7 + 3) - 0.5f) * 1.5f, by = (GemStyle.Hash(k * 11 + 5) - 0.5f) * 1.5f, br = 0.015f + 0.02f * GemStyle.Hash(k);
-            bub = Math.Max(bub, Clamp01(1f - MathF.Abs(Len(x - bx, y - by) - br) / 0.008f));
-        }
-        alpha = Math.Max(alpha, bub * 0.7f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.006f) / 0.008f);
-        c = Mix(c, Rgb(0x2A6AA8), rim * 0.8f);
-        alpha = Math.Max(alpha, rim);
-        return (c.r, c.g, c.b, a * alpha);
-    });
-
-    /// <summary>Geada nos cantos e bordas do bloco.</summary>
-    static float[] BlockFrostTex(float half) => Paint(S, (x, y) =>
-    {
-        float d = Box(x, y, half, half) - 0.06f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float edge = Clamp01(1f - (-d) / 0.35f);
-        float corner = Clamp01((MathF.Abs(x) + MathF.Abs(y) - 1.0f) / 0.5f);
-        float n = Fbm(x * 8f, y * 8f);
-        float alpha = Clamp01((edge * 0.6f + corner * 0.6f) * (0.4f + 0.8f * n) - 0.15f);
-        var c = Mix(Rgb(0xD8ECFA), (1f, 1f, 1f), n);
-        return (c.r, c.g, c.b, a * alpha * 0.75f);
-    });
-
-    /// <summary>Trincas no bloco (saem das bordas para dentro, maiores a cada estágio).</summary>
-    static float[] BlockCrackTex(int stage, float half)
-    {
-        var rng = new Random(31);
-        var lines = new List<(float x, float y)[]>();
-        for (int i = 0; i < 6; i++)
-        {
-            float side = i % 4; float t0 = (float)rng.NextDouble() * 1.4f - 0.7f;
-            float sx = side == 0 ? -half : side == 1 ? half : t0, sy = side < 2 ? t0 : (side == 2 ? -half : half);
-            float a = MathF.Atan2(-sy, -sx) + ((float)rng.NextDouble() - 0.5f) * 0.8f;
-            var pts = new List<(float, float)> { (sx, sy) };
-            int steps = 2 + 2 * stage;
-            for (int k = 0; k < steps; k++)
-            {
-                a += ((float)rng.NextDouble() - 0.5f) * 0.9f;
-                sx += MathF.Cos(a) * 0.07f; sy += MathF.Sin(a) * 0.07f;
-                pts.Add((sx, sy));
-            }
-            lines.Add(pts.ToArray());
-        }
-        return CrackLines(lines, 0.007f, 1.4f, 0xD8F4FF);
-    }
-
     static float IceShard(float x, float y) => PolyN(x, y, new[] { 0f, 0.95f, 0.26f, 0.5f, 0.22f, -0.6f, 0f, -0.95f, -0.26f, -0.5f, -0.22f, 0.6f });
-
-    /// <summary>Cristal de gelo escuro: cada ponta dividida em face clara e face escura.</summary>
-    static float[] StarTex(bool polished) => Paint(S, (x, y) =>
-    {
-        float d = IceStar(x, y);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float ang = MathF.Atan2(y, x);
-        float step = MathF.PI / 4f;
-        float k = MathF.Round((ang - MathF.PI / 2f) / step);
-        float pa = MathF.PI / 2f + k * step;                 // eixo da ponta mais próxima
-        float side = MathF.Sin(ang - pa);                     // de que lado do eixo estamos
-        // Normal da face: perpendicular ao eixo, inclinada para o lado; luz de cima à esquerda.
-        float nx = -MathF.Sin(pa) * MathF.Sign(side), ny = MathF.Cos(pa) * MathF.Sign(side);
-        float lit = Clamp01(0.5f + 0.5f * (nx * -0.6f + ny * 0.8f));
-        var dark = Rgb(0x0B2246); var mid = Rgb(0x2E68A8); var light = Rgb(0x9AD4FF);
-        var c = lit > 0.5f ? Mix(mid, light, (lit - 0.5f) * 2f) : Mix(dark, mid, lit * 2f);
-        // Aresta central de cada ponta (linha clara) e contorno escuro.
-        float r = Len(x, y);
-        float ridge = Clamp01(1f - MathF.Abs(side) * r / 0.010f) * Clamp01(r / 0.15f);
-        c = Mix(c, Rgb(0xD8F0FF), ridge * 0.8f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.012f) / 0.016f);
-        c = Mix(c, Rgb(0x05132A), rim * 0.9f);
-        // Miolo brilhante e estrela de reflexo.
-        c = Mix(c, Rgb(0xE6F6FF), Clamp01(1f - r / 0.10f) * 0.7f);
-        float sx = x + 0.12f, sy = y - 0.30f;
-        float star = Clamp01(1f - Len(sx, sy) / 0.04f) + Clamp01(1f - MathF.Abs(sx) / 0.01f) * Clamp01(1f - MathF.Abs(sy) / 0.12f)
-                   + Clamp01(1f - MathF.Abs(sy) / 0.01f) * Clamp01(1f - MathF.Abs(sx) / 0.12f);
-        c = Mix(c, (1f, 1f, 1f), Clamp01(star) * (polished ? 0.9f : 0.6f));
-        if (polished) c = Mix(c, Rgb(0xBFE6FF), Clamp01(lit - 0.6f) * 0.5f);   // faces claras mais vivas
-        return (c.r, c.g, c.b, a);
-    });
 
     /// <summary>Faixa de luz diagonal recortada no formato da joia (um quadro do brilho em loop).</summary>
     static float[] ShineTex(Sd shape, float pos) => Paint(S, (x, y) =>
@@ -6754,13 +3782,6 @@ internal static class GemArt
         float a = Clamp01(MathF.Max(c1, c2) + core * core);
         return (0.92f, 0.98f, 1f, a);
     });
-
-    static float Eye(float x, float y)
-    {
-        // Amêndoa (interseção de dois círculos) com pontas finas nos cantos.
-        float v = MathF.Max(Len(x, y + 0.45f) - 0.85f, Len(x, y - 0.45f) - 0.85f);
-        return v;
-    }
 
     static (float, float, float)? EyeColor(float x, float y, float d)
     {
@@ -6835,24 +3856,6 @@ internal static class GemArt
         c = Mix(c, (1f, 1f, 0.95f), spec);
         float rimK = Clamp01(1f - MathF.Abs(d + 0.025f) / 0.03f);
         c = Mix(c, Rgb(rim), rimK * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    static float[] GemTex(int size, Sd shape, int dark, int light, int edge, GemColorFn? custom) => Paint(size, (x, y) =>
-    {
-        float d = shape(x, y);
-        float a = Cover(d, size);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(dark), Rgb(light), Clamp01(0.5f + 0.45f * y));
-        var cc = custom?.Invoke(x, y, d);
-        if (cc.HasValue) c = cc.Value;
-        // Bisel: borda de cima clara, contorno escuro, faceta brilhante.
-        float up = shape(x, y - 0.035f);
-        if (up > -0.005f) c = Mix(c, (1f, 0.97f, 0.9f), Clamp01(1f - MathF.Abs(up) / 0.03f) * 0.55f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.018f) / 0.022f);
-        c = Mix(c, Rgb(edge), rim * 0.85f);
-        float glint = MathF.Pow(Clamp01(1f - Len(x + 0.18f, y - 0.30f) / 0.20f), 2f) * 0.45f;
-        c = Mix(c, (1f, 1f, 1f), glint);
         return (c.r, c.g, c.b, a);
     });
 
@@ -7027,111 +4030,6 @@ internal static class GemArt
 
     // ───────── motivos do nível Lendário ─────────
 
-    /// <summary>Sangue: aglomerado de pontas de cristal (uma alta no meio, duas de cada lado, abrindo em leque).</summary>
-    static float BloodCrystal(float x, float y)
-    {
-        float d = 9f;
-        // (ângulo em graus a partir da vertical, comprimento, meia-largura)
-        var shards = new (float ang, float len, float w)[] { (0, 1.05f, 0.16f), (-15, 0.88f, 0.14f), (16, 0.90f, 0.14f), (-31, 0.66f, 0.12f), (30, 0.64f, 0.12f) };
-        foreach (var (angDeg, len, w) in shards)
-        {
-            Rot(x, y + 0.55f, angDeg * MathF.PI / 180f, out float px, out float py);
-            // ponta de cristal: corpo hexagonal alongado terminando em bico
-            d = MathF.Min(d, PolyN(px, py, new[] { -w, 0f, w, 0f, w, len - w * 1.6f, 0f, len + 0.02f, -w, len - w * 1.6f }));
-        }
-        return MathF.Max(d, -(y + 0.62f));   // base reta
-    }
-
-    /// <summary>Sangue: poder obscuro dentro da bola (redemoinho vermelho, mais forte no meio).</summary>
-    static float[] InnerPower(float seed, int c0 = 0x8A0018, int c1 = 0xFF3A50, int c2 = 0xFFB0B8) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.90f) return default;
-        float ang = MathF.Atan2(y, x);
-        // Redemoinho: o ruído gira mais perto do centro.
-        float sw = ang + r * 3.2f;
-        float n = Fbm(MathF.Cos(sw) * (1.2f + r * 2f) + seed, MathF.Sin(sw) * (1.2f + r * 2f) - seed);
-        float core = Clamp01(1f - r / 0.75f);
-        float k = Clamp01((n - 0.42f) * 2.6f) * (0.35f + 0.65f * core);
-        var c = Mix(Rgb(c0), Rgb(c1), Clamp01(k * 1.2f));
-        c = Mix(c, Rgb(c2), Clamp01((k - 0.75f) * 3f) * 0.5f);
-        float edge = Clamp01((0.90f - r) / 0.15f);
-        return (c.r, c.g, c.b, Clamp01(k * 1.5f) * edge);
-    });
-
-    /// <summary>Sangue: corpo de vidro rubi da gota (escuro por dentro, borda acesa).</summary>
-    static float[] GlassDrop(bool polished) => Paint(S, (x, y) =>
-    {
-        float d = Drop(x, y);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float depth = Clamp01(-d / 0.30f);
-        var c = Mix(Rgb(0x6A0A1E), Rgb(0x1A0006), depth);
-        float inner = Clamp01(1f - MathF.Abs(d + 0.035f) / 0.025f);              // brilho interno da borda
-        c = Mix(c, Rgb(polished ? 0xFF6A7A : 0xE0404E), inner * Clamp01(0.3f + x * 0.9f + 0.4f) * 0.6f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.010f) / 0.014f);
-        c = Mix(c, Rgb(0x14000A), rim * 0.9f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Sangue líquido dentro da gota; tilt = inclinação da superfície (graus).</summary>
-    static float[] LiquidTex(float tilt) => Paint(S, (x, y) =>
-    {
-        float d = Drop(x, y) + 0.035f;               // um pouco para dentro do vidro
-        if (d > 0.01f) return default;
-        float ph = tilt * MathF.PI / 180f;
-        const float level = -0.02f;
-        float wave = 0.010f * MathF.Sin(x * 14f + tilt * 0.3f);
-        float sd = (y - level) * MathF.Cos(ph) - x * MathF.Sin(ph) - wave;   // >0 acima da superfície
-        float a = Cover(MathF.Max(d, sd), S);
-        if (a <= 0f) return default;
-        float depth = Clamp01(-sd / 0.45f);
-        var c = Mix(Rgb(0xC8142E), Rgb(0x4A0010), depth);
-        c = Mix(c, Rgb(0xFF2A44), Clamp01(1f - Len(x + 0.05f, y + 0.30f) / 0.30f) * 0.35f);   // brilho no fundo
-        float men = Clamp01(1f - MathF.Abs(sd + 0.012f) / 0.014f);             // menisco brilhante
-        c = Mix(c, Rgb(0xFF7A88), men * 0.85f);
-        return (c.r, c.g, c.b, a * 0.96f);
-    });
-
-    /// <summary>Reflexos do vidro por cima do líquido: faixa curva, borda clara e estrela.</summary>
-    static float[] GlassShine() => Paint(S, (x, y) =>
-    {
-        float d = Drop(x, y);
-        if (d > 0f) return default;
-        float band = MathF.Abs(Len(x + 0.06f, y + 0.20f) - 0.36f);
-        float arc = Clamp01(1f - band / 0.035f) * Clamp01((-x - 0.05f) * 4f) * Clamp01((y + 0.15f) * 4f);
-        float tipLine = Clamp01(1f - MathF.Abs(x + 0.06f - (0.84f - y) * 0.18f) / 0.022f) * Clamp01((y - 0.12f) * 4f) * Clamp01((0.70f - y) * 6f);
-        float rimR = Clamp01(1f - MathF.Abs(d + 0.03f) / 0.02f) * Clamp01((x - 0.10f) * 3f) * Clamp01((-y + 0.05f) * 2f);
-        float sx = x + 0.18f, sy = y + 0.02f;
-        float star = Clamp01(1f - Len(sx, sy) / 0.04f) + Clamp01(1f - MathF.Abs(sx) / 0.009f) * Clamp01(1f - MathF.Abs(sy) / 0.12f)
-                   + Clamp01(1f - MathF.Abs(sy) / 0.009f) * Clamp01(1f - MathF.Abs(sx) / 0.12f);
-        float a = Clamp01(arc * 0.65f + tipLine * 0.55f + rimR * 0.45f + Clamp01(star) * 0.9f);
-        return (1f, 0.93f, 0.95f, a);
-    });
-
-    /// <summary>Elo em brasa (por cima do dourado quando a corrente está no limite).</summary>
-    static float[] ChainHot(bool face) => Paint(64, (x, y) =>
-    {
-        float d = face
-            ? MathF.Abs(Len(x / 1.0f, y / 0.68f) * 0.68f - 0.44f) - 0.19f
-            : Box(x, y, 0.82f, 0.34f) - 0.14f;
-        float glow = Clamp01(1f - (d + 0.02f) / 0.14f);
-        if (glow <= 0f) return default;
-        float core = Clamp01(-d / 0.10f);
-        var c = Mix(Rgb(0xE01828), Rgb(0xFFB040), core);
-        return (c.r, c.g, c.b, glow * (0.5f + 0.5f * core));
-    });
-
-    /// <summary>Faísca alongada (laranja quente).</summary>
-    static float[] SparkTex() => Paint(32, (x, y) =>
-    {
-        float r = Len(x, y * 1.6f);
-        float a = Clamp01(1f - r / 0.9f);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0xFF5020), Rgb(0xFFF0B0), Clamp01(1f - r / 0.4f));
-        return (c.r, c.g, c.b, a * a);
-    });
-
     /// <summary>Veias no fundo do buraco: rede orgânica (bright = camada que pulsa).</summary>
     static float[] HoleVeins(Sd shape, bool bright, int d0 = 0x3A0008, int d1 = 0x9A0A22, int b0 = 0xFF2A44, int b1 = 0xFFB0B8) => Paint(S, (x, y) =>
     {
@@ -7143,188 +4041,6 @@ internal static class GemArt
         if (v <= 0f) return default;
         var c = bright ? Mix(Rgb(b0), Rgb(b1), v * 0.5f) : Mix(Rgb(d0), Rgb(d1), v);
         return (c.r, c.g, c.b, v * fade * (bright ? 0.9f : 0.8f));
-    });
-
-    /// <summary>Par de olhos vermelhos em fenda, brilhando (escuridão da Lendária).</summary>
-    static float[] EyesTex() => Paint(128, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        // Olho amendoado inclinado (canto de fora mais alto).
-        float ex = ax - 0.42f, ey = (y - (ax - 0.42f) * 0.35f) * 3.0f;
-        float eye = Len(ex / 0.36f, ey / 0.9f) - 1f;
-        float glow = Clamp01(1f - Len(ex / 0.6f, ey / 2.2f));
-        float inEye = Cover(eye * 0.3f, 128);
-        float pupil = Clamp01(1f - MathF.Abs(ex) / 0.035f) * inEye;
-        var c = Mix(Rgb(0xFF2030), Rgb(0xFFD0A0), Clamp01(1f - Len(ex / 0.2f, ey / 0.5f)) * 0.6f);
-        c = Mix(c, Rgb(0x100000), pupil);
-        float a = Math.Max(inEye, glow * glow * 0.6f);
-        if (inEye <= 0f) c = Rgb(0xFF1828);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Elo de corrente: de frente (oval vazado) ou de lado (barra), ferro escuro com reflexo vermelho.</summary>
-    static float[] ChainLink(bool face) => Paint(64, (x, y) =>
-    {
-        float d = face
-            ? MathF.Abs(Len(x / 1.0f, y / 0.68f) * 0.68f - 0.44f) - 0.19f
-            : Box(x, y, 0.82f, 0.34f) - 0.14f;
-        float a = Cover(d * 0.5f, 64);
-        if (a <= 0f) return default;
-        // Ouro: escuro embaixo, claro em cima, brilho no meio do elo e contorno escuro para destacar.
-        var c = Mix(Rgb(0x7A5210), Rgb(0xF6D266), Clamp01(0.45f + y * 0.9f));
-        float shine = Clamp01(1f - MathF.Abs(d + 0.10f) / 0.06f);
-        c = Mix(c, Rgb(0xFFF6C8), shine * 0.6f);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.015f) / 0.03f);
-        c = Mix(c, Rgb(0x2A1A04), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Sangue: gola alta de capa de vampiro (pontas para cima e para fora), preta com forro vermelho.</summary>
-    static float[] VampireCollar() => Paint(256, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        // Asa da gola: sobe pela lateral da bola e abre em ponta.
-        float outer = PolyN(ax, y, new[] { 0.30f, -0.55f, 0.62f, -0.30f, 0.80f, 0.20f, 0.98f, 0.92f, 0.70f, 0.55f, 0.48f, 0.42f, 0.26f, 0.05f });
-        float inner = PolyN(ax, y, new[] { 0.36f, -0.42f, 0.58f, -0.22f, 0.72f, 0.20f, 0.86f, 0.70f, 0.66f, 0.47f, 0.46f, 0.33f, 0.31f, 0.02f });
-        float a = Cover(outer * 0.6f, 256);
-        if (a <= 0f) return default;
-        (float r, float g, float b) c;
-        if (inner < 0f)
-        {
-            // Forro vermelho: dobras (faixas) e brilho de cetim.
-            float fold = 0.5f + 0.5f * MathF.Sin(ax * 34f + y * 6f);
-            c = Mix(Rgb(0x5A0010), Rgb(0xD01A34), fold * 0.7f + Clamp01(y) * 0.3f);
-        }
-        else
-        {
-            c = Mix(Rgb(0x06030A), Rgb(0x2A2030), Clamp01(0.4f + y * 0.6f) * 0.6f);
-            float rim = Clamp01(1f - MathF.Abs(outer + 0.012f) / 0.015f);
-            c = Mix(c, Rgb(0x9A8AA0), rim * 0.5f);
-        }
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Morcego com as asas em uma pose (lift: 0.55 para cima, 0 no meio, -0.5 para baixo).</summary>
-    static float[] BatPose(float lift) => Paint(64, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        // Asa: as pontas sobem/descem conforme a pose (dobra a partir do ombro).
-        float wy(float px, float py) => py - lift * Clamp01((px - 0.12f) / 0.85f) * 0.9f;
-        float wing = PolyN(ax, wy(ax, y), new[] { 0.06f, 0.12f, 0.34f, 0.30f, 0.62f, 0.26f, 0.97f, 0.10f, 0.80f, -0.02f,
-                                                  0.70f, 0.04f, 0.58f, -0.10f, 0.46f, -0.04f, 0.32f, -0.18f, 0.18f, -0.04f, 0.06f, -0.10f });
-        float body = Len(x / 0.6f, (y + 0.02f)) * 0.6f - 0.11f;
-        float head = Len(x, y - 0.18f) - 0.09f;
-        float ears = Poly(ax, y, 0.02f, 0.22f, 0.09f, 0.22f, 0.07f, 0.36f);
-        float d = MathF.Min(MathF.Min(wing, body), MathF.Min(head, ears));
-        float a = Cover(d, 64);
-        if (a <= 0f) return default;
-        var c = Rgb(0x0E0208);
-        float rim = Clamp01(1f - MathF.Abs(d + 0.025f) / 0.03f);
-        c = Mix(c, Rgb(0xC81E32), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Sangue: veios vermelhos brilhando na superfície da bola, como o chão rachado da arena.</summary>
-    static float[] BallVeins() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.92f) return default;
-        // Rachaduras: linhas onde o ruído cruza um nível (dá veios ramificados).
-        float n1 = Fbm(x * 3.2f + 5.1f, y * 3.2f - 2.3f), n2 = Fbm(x * 6.5f - 1.7f, y * 6.5f + 4.4f);
-        float v1 = Clamp01(1f - MathF.Abs(n1 - 0.5f) / 0.022f);
-        float v2 = Clamp01(1f - MathF.Abs(n2 - 0.5f) / 0.018f) * 0.7f;
-        float vein = Math.Max(v1, v2);
-        float glow = MathF.Exp(-MathF.Abs(n1 - 0.5f) / 0.05f) * 0.45f;
-        float edge = Clamp01((0.92f - r) / 0.08f);                  // some na borda (curvatura)
-        var c = Mix(Rgb(0xC8102A), Rgb(0xFF6A7A), vein * 0.6f);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(vein, glow)) * edge);
-    });
-
-    /// <summary>Sangue: escuridão negro-avermelhada em volta (névoa densa nas bordas).</summary>
-    static float[] Darkness() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        float n = Fbm(x * 2.6f + 1.3f, y * 2.6f - 3.7f);
-        float body = Clamp01(1f - (r - 0.25f) / 0.75f);
-        float wisps = Clamp01((n - 0.35f) * 2.2f);
-        float a = body * (0.55f + 0.45f * wisps) * 0.9f;
-        var c = Mix(Rgb(0x080004), Rgb(0x3A0010), Clamp01(n * 1.2f - 0.2f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Sangue: anel neon vermelho (se expande na aura).</summary>
-    static float[] RedRing() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        float ring = MathF.Exp(-((r - 0.88f) / 0.025f) * ((r - 0.88f) / 0.025f));
-        float glow = MathF.Exp(-MathF.Abs(r - 0.88f) / 0.06f) * 0.5f;
-        var c = Mix(Rgb(0xFF1838), Rgb(0xFFB0BC), ring * 0.5f);
-        return (c.r, c.g, c.b, Clamp01(Math.Max(ring, glow)));
-    });
-
-    /// <summary>Sangue: orbe de energia com um morcego dentro (o "enxame" vindo em direção à bola).</summary>
-    static float[] BatOrb() => Paint(64, (x, y) =>
-    {
-        float r = Len(x, y);
-        float glow = MathF.Pow(Clamp01(1f - r), 1.6f);
-        float ax = MathF.Abs(x);
-        float bat = PolyN(ax / 0.55f, y / 0.55f, new[] { 0.06f, 0.12f, 0.34f, 0.40f, 0.62f, 0.34f, 0.97f, 0.08f, 0.80f, -0.04f,
-                                                         0.70f, 0.02f, 0.58f, -0.14f, 0.46f, -0.06f, 0.32f, -0.22f, 0.18f, -0.06f, 0.06f, -0.12f });
-        bat = MathF.Min(bat, Len(x, y + 0.01f) / 0.55f - 0.12f);
-        var c = Mix(Rgb(0xC8102A), Rgb(0xFF8A96), Clamp01(1f - r * 1.5f));
-        if (bat < 0f) c = Rgb(0x12000A);
-        return (c.r, c.g, c.b, bat < 0f ? 1f : glow);
-    });
-
-    /// <summary>Sangue: par de chifres de obsidiana com veios vermelhos, curvados para trás e para fora.</summary>
-    static float[] Horns() => Paint(256, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        float horn = 9f, along = 0f;
-        for (int i = 0; i < 48; i++)
-        {
-            float u = i / 47f, v = 1f - u;
-            // Sai do alto da bola, sobe, curva para fora e para trás, ponta virada para cima.
-            float hx = v * v * v * 0.30f + 3 * v * v * u * 0.52f + 3 * v * u * u * 0.86f + u * u * u * 0.74f;
-            float hy = v * v * v * 0.22f + 3 * v * v * u * 0.50f + 3 * v * u * u * 0.52f + u * u * u * 0.92f;
-            float dd = Len(ax - hx, y - hy) - (0.17f * (1f - u * 0.93f) + 0.006f);
-            if (dd < horn) { horn = dd; along = u; }
-        }
-        float a = Cover(horn, 256);
-        if (a <= 0f) return default;
-        // Obsidiana: quase preta, reflexo frio no alto, veios vermelhos pulsando ao longo do chifre.
-        var c = Mix(Rgb(0x1A0E1A), Rgb(0x5A4A5A), Clamp01(0.5f + (y - 0.3f) * 1.2f) * 0.7f);
-        float rim = Clamp01(1f - MathF.Abs(horn + 0.01f) / 0.012f);
-        c = Mix(c, Rgb(0xE8D8F0), rim * 0.6f);
-        float vein = Clamp01(1f - MathF.Abs(MathF.Sin(along * 22f + ax * 9f)) / 0.25f) * Clamp01(-horn / 0.02f);
-        c = Mix(c, Rgb(0xFF2A44), vein);
-        // Anéis (sulcos) ao longo do chifre.
-        float groove = Clamp01(1f - MathF.Abs(MathF.Sin(along * 30f)) / 0.15f) * 0.35f;
-        c = Mix(c, Rgb(0x000000), groove);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Sangue: coroa de espinhos de sangue no alto da aura.</summary>
-    static float[] Crown() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float d = 9f;
-        for (int k = 0; k < 7; k++)
-        {
-            float a = MathF.PI / 2f + (k - 3) * 0.22f;
-            float len = k == 3 ? 0.30f : k % 2 == 1 ? 0.18f : 0.24f;
-            Rot(x, y, MathF.PI / 2f - a, out float px, out float py);
-            d = MathF.Min(d, Poly(px, py, -0.055f, 0.58f, 0.055f, 0.58f, 0f, 0.58f + len));
-        }
-        // Faixa da coroa (arco) ligando os espinhos.
-        float band = MathF.Max(MathF.Abs(r - 0.60f) - 0.035f, MathF.Abs(ang - MathF.PI / 2f) - 0.80f);
-        d = MathF.Min(d, band);
-        float a2 = Cover(d, S);
-        if (a2 <= 0f) return default;
-        var c = Mix(Rgb(0x4A0008), Rgb(0xFF3A50), Clamp01(0.3f + (r - 0.55f) * 2f));
-        float rim = Clamp01(1f - MathF.Abs(d + 0.012f) / 0.015f);
-        c = Mix(c, Rgb(0xFFB0B8), rim * 0.6f);
-        return (c.r, c.g, c.b, a2);
     });
 
     /// <summary>Sangue: morcego.</summary>
@@ -7342,87 +4058,6 @@ internal static class GemArt
         var c = Rgb(0x14020A);
         float rim = Clamp01(1f - MathF.Abs(d + 0.025f) / 0.03f);
         c = Mix(c, Rgb(0xC81E32), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Corrompida: gomo do corpo da serpente.</summary>
-    static float[] SnakeBody() => Paint(P, (x, y) =>
-    {
-        // Gomo de borda suave e cor contínua: sobrepostos, formam um corpo liso (sem "contas").
-        float r = Len(x, y);
-        float a = Clamp01((0.95f - r) / 0.25f);
-        if (a <= 0f) return default;
-        // Dorso escuro em cima, barriga clara embaixo (y da textura acompanha a curva do corpo).
-        var c = Mix(Rgb(0x8A3ED0), Rgb(0x2A0848), Clamp01(0.5f + 0.6f * y));
-        float scale = Clamp01(MathF.Abs(MathF.Sin(x * 7f + y * 4f)) - 0.6f) * 1.5f;
-        c = Mix(c, Rgb(0x14022A), scale * 0.2f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Corrompida: ouroboros, serpente em anel mordendo a própria cauda.</summary>
-    static float[] Ouroboros() => Paint(256, (x, y) =>
-    {
-        const float R = 0.80f;
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        const float headAng = 1.75f;                       // cabeça um pouco à esquerda do topo
-        // s = quanto do corpo já percorremos a partir da cabeça, no sentido horário.
-        float sAng = headAng - ang; while (sAng < 0f) sAng += MathF.Tau; while (sAng >= MathF.Tau) sAng -= MathF.Tau;
-        float u = sAng / MathF.Tau;                         // 0 cabeça .. 1 ponta da cauda
-        float width = 0.095f - 0.065f * u;
-        float body = u > 0.035f && u < 0.985f ? MathF.Abs(r - R) - width : 9f;   // a cauda entra na boca
-        // Cabeça: losango arredondado tangente ao anel, mordendo a cauda.
-        float hx = MathF.Cos(headAng) * R, hy = MathF.Sin(headAng) * R;
-        // Eixo da cabeça: aponta no sentido anti-horário (para a cauda); qy = para fora do anel.
-        float tx = -MathF.Sin(headAng), ty = MathF.Cos(headAng);
-        float qx = (x - hx) * tx + (y - hy) * ty, qy = (x - hx) * MathF.Cos(headAng) + (y - hy) * MathF.Sin(headAng);
-        qx += 0.06f;   // recua a cabeça para a boca ficar sobre a ponta da cauda
-        float head = SMin(Len(qx / 1.5f, qy) * 1.0f - 0.10f, Poly(qx, qy, 0.0f, -0.10f, 0.0f, 0.10f, 0.24f, 0f), 0.04f);
-        float d = MathF.Min(body, head);
-        float a = Cover(d, 256);
-        if (a <= 0f) return default;
-        (float r, float g, float b) c;
-        if (head <= body)
-        {
-            c = Mix(Rgb(0x2A0848), Rgb(0xA050F0), Clamp01(0.5f + qy * 3f));
-            float eye = Len(qx - 0.06f, qy - 0.045f) - 0.026f;
-            if (eye < 0f) c = MathF.Abs(qx - 0.06f) < 0.007f ? (0.02f, 0f, 0.03f) : Rgb(0x9CFF4A);
-        }
-        else
-        {
-            // Escamas em losango, dorso escuro (fora) e barriga clara (dentro do anel).
-            float across = (r - R) / Math.Max(width, 0.01f);           // -1 dentro .. 1 fora
-            c = Mix(Rgb(0xC890FF), Rgb(0x3A0E66), Clamp01(0.5f + across * 0.6f));
-            float sc = MathF.Abs(MathF.Sin(sAng * 46f + across * 1.5f)) * MathF.Abs(MathF.Sin(sAng * 46f - across * 1.5f));
-            c = Mix(c, Rgb(0x1A0430), Clamp01(sc * 1.2f - 0.4f) * 0.6f);
-            float hl = Clamp01(1f - MathF.Abs(across + 0.35f) / 0.25f) * 0.35f;
-            c = Mix(c, (1f, 0.9f, 1f), hl);
-        }
-        float rim = Clamp01(1f - MathF.Abs(d + 0.006f) / 0.01f);
-        c = Mix(c, Rgb(0x0E0218), rim * 0.85f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>
-    /// Corrompida: um tendril de simbionte (base embaixo, ponta afiada em cima), escuro e brilhante
-    /// como algo molhado, com luz roxa na borda e um filete de brilho ao longo do corpo.
-    /// </summary>
-    static float[] Tendril(float phase, float bend) => Paint(S, (x, y) =>
-    {
-        // Linha central curva: começa reta na base e serpenteia cada vez mais até a ponta.
-        float u = Clamp01((y + 0.95f) / 1.9f);
-        float cx = bend * 0.62f * MathF.Sin(u * 4.2f + phase) * MathF.Pow(u, 0.8f);
-        float width = 0.40f * MathF.Pow(1f - u, 0.9f) + 0.012f;   // grosso na base, agulha na ponta
-        float off = (x - cx) / Math.Max(width, 0.001f);             // -1..1 através do corpo
-        float d = (MathF.Abs(x - cx) - width) * 0.5f;               // a peça é desenhada estreita: corrige a borda
-        if (y < -0.95f || y > 0.97f) d = Math.Max(d, 0.02f);
-        float a = Cover(d, S) * Clamp01((y + 0.98f) / 0.08f);       // base some suave atrás da bola
-        if (a <= 0f) return default;
-        // Corpo quase preto-arroxeado; luz roxa na borda de um lado; filete brilhante "molhado".
-        var c = Rgb(0x12031F);
-        c = Mix(c, Rgb(0x7A30C8), Clamp01((off - 0.35f) / 0.6f) * 0.9f);
-        c = Mix(c, Rgb(0x3A0C66), Clamp01((-off - 0.6f) / 0.4f) * 0.6f);
-        float streak = Clamp01(1f - MathF.Abs(off + 0.25f) / 0.12f) * (0.4f + 0.6f * MathF.Abs(MathF.Sin(u * 9f + phase)));
-        c = Mix(c, Rgb(0xF0DCFF), streak * 0.75f);
         return (c.r, c.g, c.b, a);
     });
 
@@ -7450,127 +4085,6 @@ internal static class GemArt
         var c = Mix(Rgb(0x2A0848), Rgb(0x8A3ED0), Clamp01(0.4f + along * 0.6f));
         float hl = Clamp01(1f - MathF.Abs(d + 0.022f) / 0.015f) * 0.6f;
         c = Mix(c, Rgb(0xE6C8FF), hl);
-        return (c.r, c.g, c.b, a * 0.95f);
-    });
-
-    /// <summary>Corrompida: serpente erguida em "S" com cabeça de víbora (aponta para cima).</summary>
-    static float[] SnakeRise() => Paint(S, (x, y) =>
-    {
-        // Curva de Bézier do corpo, afinando da base até o pescoço.
-        float body = 9f, along = 0f;
-        float px = x / 0.75f;   // a textura é desenhada um pouco mais estreita que alta
-        for (int i = 0; i < 48; i++)
-        {
-            float u = i / 47f, v = 1f - u;
-            float bx = 3 * v * v * u * 0.45f + 3 * v * u * u * -0.45f;
-            float by = v * v * v * -0.95f + 3 * v * v * u * -0.35f + 3 * v * u * u * 0.20f + u * u * u * 0.52f;
-            float d = Len(px - bx, y - by) - (0.22f - 0.09f * u);
-            if (d < body) { body = d; along = u; }
-        }
-        // Cabeça de víbora no alto.
-        float head = SMin(Len(px, (y - 0.64f) / 1.1f) - 0.22f, Poly(px, y, -0.17f, 0.70f, 0.17f, 0.70f, 0f, 0.97f), 0.07f);
-        float d0 = MathF.Min(body, head);
-        float a = Cover(d0 * 0.55f, S);
-        if (a <= 0f) return default;
-        (float r, float g, float b) c;
-        if (head <= body)
-        {
-            c = Mix(Rgb(0x2A0848), Rgb(0xA050F0), Clamp01(0.4f + (y - 0.6f) * 2f));
-            float eye = Len(MathF.Abs(px) - 0.10f, y - 0.70f) - 0.06f;
-            if (eye < 0f) c = MathF.Abs(MathF.Abs(px) - 0.10f) < 0.015f ? (0.02f, 0f, 0.03f) : Rgb(0x9CFF4A);
-        }
-        else
-        {
-            // Dorso com losangos escuros e borda clara (barriga) de um lado.
-            c = Mix(Rgb(0x3A0E66), Rgb(0x9A4AE0), Clamp01(0.5f - body * 4f));
-            float diamond = MathF.Abs(MathF.Sin(along * 40f)) * Clamp01(-body / 0.05f);
-            c = Mix(c, Rgb(0x16031F), Clamp01(diamond - 0.55f) * 1.6f);
-        }
-        float rim = Clamp01(1f - MathF.Abs(d0 + 0.012f) / 0.02f);
-        c = Mix(c, Rgb(0x0E0218), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Corrompida: cabeça de víbora (aponta para cima na textura).</summary>
-    static float[] SnakeHead() => Paint(64, (x, y) =>
-    {
-        float head = SMin(Len(x / 0.85f, y + 0.12f) * 0.85f - 0.42f, Poly(x, y, -0.36f, 0.05f, 0.36f, 0.05f, 0f, 0.86f), 0.15f);
-        float a = Cover(head, 64);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x2A0848), Rgb(0xA050F0), Clamp01(0.5f + 0.5f * (-0.5f * x + 0.6f * y)));
-        float eye = Len(MathF.Abs(x) - 0.22f, y - 0.18f) - 0.10f;
-        if (eye < 0f)
-        {
-            c = Rgb(0x9CFF4A);
-            if (MathF.Abs(MathF.Abs(x) - 0.22f) < 0.025f) c = (0.02f, 0f, 0.03f); // pupila em fenda
-        }
-        float rim = Clamp01(1f - MathF.Abs(head + 0.02f) / 0.025f);
-        c = Mix(c, Rgb(0x16031F), rim * 0.8f);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Tempestade: anel mecânico com dentes de engrenagem e runas acesas.</summary>
-    static float[] GearRing(int teeth, int runes) => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float tooth = MathF.Cos(ang * teeth) > 0.2f ? 1f : 0f;
-        float outer = 0.90f + 0.06f * tooth;
-        float d = MathF.Max(0.76f - r, r - outer);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float l = Clamp01(0.5f + 0.5f * (-0.6f * x + 0.8f * y) / Math.Max(r, 0.01f));
-        var c = Mix(Rgb(0x1E2A40), Rgb(0x8A9AB8), l);
-        // Runas: tracinhos acesos dentro do anel.
-        float step = MathF.Tau / runes;
-        float k = MathF.Round(ang / step);
-        float local = (ang - k * step) * r;
-        int id = ((int)k % runes + runes) % runes;
-        float len = 0.03f + 0.05f * GemStyle.Hash(id * 13 + teeth);
-        float rune = MathF.Max(MathF.Abs(local) - 0.012f, MathF.Abs(r - 0.83f) - len);
-        if (rune < 0f) c = Mix(Rgb(0x7FE0FF), (1f, 1f, 1f), 0.4f);
-        float glow = Clamp01(1f - rune / 0.03f) * 0.5f;
-        c = Mix(c, Rgb(0x5AC8FF), glow);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Caos: asas de demônio e chifres, feitas de chama roxa.</summary>
-    static float[] DemonWings(float seed) => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        // Membrana de asa de dragão com borda de baixo recortada.
-        float wing = PolyN(ax, y, new[] { 0.30f, 0.12f, 0.60f, 0.58f, 0.97f, 0.66f, 0.93f, 0.32f, 0.80f, 0.20f,
-                                          0.79f, -0.04f, 0.64f, 0.04f, 0.58f, -0.20f, 0.45f, -0.06f, 0.33f, -0.10f });
-        // Bordas de chama: só um pouco irregulares.
-        float n = Fbm(x * 6f + seed, y * 5f - seed);
-        wing += (n - 0.5f) * 0.05f;
-        // Ossos da asa saindo do "pulso".
-        float bones = MathF.Min(MathF.Min(Seg(ax, y, 0.60f, 0.58f, 0.93f, 0.32f), Seg(ax, y, 0.60f, 0.58f, 0.79f, -0.04f)),
-                                MathF.Min(Seg(ax, y, 0.60f, 0.58f, 0.58f, -0.20f), Seg(ax, y, 0.30f, 0.12f, 0.60f, 0.58f)));
-        // Chifres grossos curvando para fora e para cima (curva de Bézier afinando).
-        float horn = 9f;
-        for (int i = 0; i < 40; i++)
-        {
-            float u = i / 39f, v = 1f - u;
-            float hx = v * v * 0.24f + 2 * v * u * 0.44f + u * u * 0.50f;
-            float hy = v * v * 0.30f + 2 * v * u * 0.40f + u * u * 0.80f;
-            horn = MathF.Min(horn, Len(ax - hx, y - hy) - 0.085f * (1f - 0.80f * u));
-        }
-        float d = MathF.Min(wing, horn);
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        (float r, float g, float b) c;
-        if (horn <= wing)
-        {
-            c = Mix(Rgb(0x1A0430), Rgb(0x8A4AD0), Clamp01(0.3f + y));
-            c = Mix(c, Rgb(0xE0B8FF), Clamp01(1f - MathF.Abs(horn + 0.012f) / 0.014f) * 0.7f);
-        }
-        else
-        {
-            float k = Clamp01(-wing / 0.18f);
-            c = Mix(Rgb(0x5A1A9A), Rgb(0x2A0850), k * 0.6f);          // membrana mais escura por dentro
-            c = Mix(c, Rgb(0xD890FF), Clamp01(1f - MathF.Abs(wing + 0.02f) / 0.03f) * (0.6f + 0.4f * n)); // borda em chama
-            c = Mix(c, Rgb(0x18022E), Clamp01(1f - bones / 0.018f) * 0.8f);
-        }
         return (c.r, c.g, c.b, a * 0.95f);
     });
 
@@ -7723,29 +4237,6 @@ internal static class GemArt
         return (c.r, c.g, c.b, a);
     });
 
-    /// <summary>Luz: par de asas de penas de luz, abertas para cima e para fora.</summary>
-    static float[] LightWings() => Paint(S, (x, y) =>
-    {
-        float ax = MathF.Abs(x);
-        const float bx = 0.30f, by = 0.02f;
-        float d = Len((ax - 0.40f) / 1.4f, y - 0.10f) * 1.4f - 0.13f; // cobertura junto ao ombro
-        for (int k = 0; k < 7; k++)
-        {
-            float a = -0.30f + k * 0.24f;
-            float len = 0.42f + 0.22f * MathF.Sin((k + 1) / 8f * MathF.PI);
-            float ex = bx + MathF.Cos(a) * len, ey = by + MathF.Sin(a) * len;
-            // Pena afinando até a ponta.
-            float pax = ax - bx, pay = y - by, bax = ex - bx, bay = ey - by;
-            float h = Clamp01((pax * bax + pay * bay) / (bax * bax + bay * bay));
-            float w = 0.065f * (1f - 0.75f * h);
-            d = MathF.Min(d, Len(pax - bax * h, pay - bay * h) - w);
-        }
-        float a2 = Cover(d, S);
-        if (a2 <= 0f) return default;
-        var c = Mix(Rgb(0xFFC860), (1f, 1f, 0.96f), Clamp01(-d / 0.04f));
-        return (c.r, c.g, c.b, a2 * 0.92f);
-    });
-
     static float Len3(float x, float y, float z) => MathF.Sqrt(x * x + y * y + z * z);
 
     /// <summary>Estilo da energia no buraco: 1 luz derretida, 2 brilho na borda, 3 vórtice.</summary>
@@ -7861,8 +4352,6 @@ internal static class GemArt
     static float[] ShadowTex(Sd shape) => Paint(S, (x, y) =>
         (0f, 0f, 0f, Clamp01(1f - (shape(x, y) + 0.02f) / 0.14f) * 0.75f));
 
-    static float[] Small(int size, Sd shape, int dark, int light, int edge) => GemTex(size, shape, dark, light, edge, null);
-
     // ───────────────────────── auras ─────────────────────────
 
     static float[] Halo(int inner, int outer) => Paint(S, (x, y) =>
@@ -7873,12 +4362,14 @@ internal static class GemArt
         return (c.r, c.g, c.b, f * f * (3f - 2f * f) * 0.85f);
     });
 
-    /// <summary>Cor do arco-íris para h em 0..1 (vermelho → violeta).</summary>
+    /// <summary>Paleta da luz do jogo para h em 0..1 (cíclica): azul-esverdeado → verde-lima → amarelo-pálido → volta.
+    /// Era um arco-íris; só os efeitos da Luz usam.</summary>
     static (float r, float g, float b) Hue(float h)
     {
-        h = (h - MathF.Floor(h)) * 6f;
-        float x = 1f - MathF.Abs(h % 2f - 1f);
-        return h < 1 ? (1, x, 0) : h < 2 ? (x, 1, 0) : h < 3 ? (0, 1, x) : h < 4 ? (0, x, 1) : h < 5 ? (x, 0, 1) : (1, 0, x);
+        h -= MathF.Floor(h);
+        float k = 1f - MathF.Abs(h * 2f - 1f);           // 0 → 1 → 0
+        var teal = (0.20f, 0.78f, 0.66f); var lime = (0.55f, 0.92f, 0.35f); var pale = (0.95f, 1f, 0.62f);
+        return k < 0.5f ? Mix(teal, lime, k * 2f) : Mix(lime, pale, k * 2f - 1f);
     }
 
     /// <summary>Raios de luz branca que se abrem em arco-íris nas bordas (dispersão de prisma).</summary>
@@ -7908,14 +4399,6 @@ internal static class GemArt
         return (c.r, c.g, c.b, ring * 0.7f);
     });
 
-    static float[] Beams() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float b = MathF.Pow(MathF.Abs(MathF.Cos(ang * 6f)), 14f) + 0.5f * MathF.Pow(MathF.Abs(MathF.Cos(ang * 6f + MathF.PI / 2f)), 30f);
-        float fall = Clamp01(1f - (r - 0.35f) / 0.65f) * Clamp01((r - 0.25f) / 0.15f);
-        return (1f, 0.92f, 0.62f, Clamp01(b) * fall * fall * 0.9f);
-    });
-
     /// <summary>Névoa de sangue em fiapos (gira na tela).</summary>
     static float[] Mist(float seed, int dark, int light) => Paint(S, (x, y) =>
     {
@@ -7927,19 +4410,6 @@ internal static class GemArt
         float w = Clamp01((n - 0.42f) * 3f);
         var c = Mix(Rgb(dark), Rgb(light), Clamp01((n - 0.4f) * 2.5f));
         return (c.r, c.g, c.b, ring * w * 0.9f);
-    });
-
-    /// <summary>Anel de cristais de gelo e brilhos.</summary>
-    static float[] Frost() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y), ang = MathF.Atan2(y, x);
-        float band = Clamp01((r - 0.44f) / 0.06f) * Clamp01(1f - (r - 0.50f) / 0.32f);
-        float spikes = MathF.Pow(MathF.Abs(MathF.Cos(ang * 9f)), 24f) * band;
-        float spikes2 = MathF.Pow(MathF.Abs(MathF.Cos(ang * 9f + MathF.PI / 2f)), 40f) * band * Clamp01(1f - (r - 0.48f) / 0.15f);
-        float n = Noise(x * 14f + 3f, y * 14f + 7f);
-        float sparkle = n > 0.86f ? Clamp01((n - 0.86f) / 0.06f) * Clamp01(1f - (r - 0.5f) / 0.45f) * Clamp01((r - 0.45f) / 0.05f) : 0f;
-        float a = Clamp01(spikes + spikes2 * 0.8f + sparkle);
-        return (0.88f, 0.97f, 1f, a);
     });
 
     /// <summary>Corrupção líquida: borda de bolha irregular e brilhante.</summary>
@@ -7976,297 +4446,6 @@ internal static class GemArt
         return (c.r, c.g, c.b, Clamp01(k * 3f) * 0.97f);
     });
 
-    /// <summary>Arcos elétricos em zigue-zague perto da bola.</summary>
-    static float[] Arcs(int seed)
-    {
-        var rng = new Random(seed);
-        var lines = new List<(float x, float y)[]>();
-        for (int i = 0; i < 2; i++)
-        {
-            float a0 = (float)(rng.NextDouble() * MathF.Tau), span = 0.9f + (float)rng.NextDouble() * 0.6f;
-            var pts = new (float, float)[10];
-            for (int j = 0; j < pts.Length; j++)
-            {
-                float a = a0 + span * j / (pts.Length - 1);
-                float rr = 0.56f + (float)(rng.NextDouble() - 0.5) * 0.16f + (j == 0 || j == pts.Length - 1 ? -0.07f : 0f);
-                pts[j] = (MathF.Cos(a) * rr, MathF.Sin(a) * rr);
-            }
-            lines.Add(pts);
-        }
-        return Paint(S, (x, y) =>
-        {
-            float d = 9f;
-            foreach (var pts in lines)
-                for (int j = 0; j + 1 < pts.Length; j++)
-                    d = MathF.Min(d, Seg(x, y, pts[j].x, pts[j].y, pts[j + 1].x, pts[j + 1].y));
-            float core = Clamp01(1f - d / 0.014f);
-            float glow = MathF.Exp(-d / 0.035f) * 0.85f;
-            var c = Mix(Rgb(0x3A8BFF), (1f, 1f, 1f), core);
-            return (c.r, c.g, c.b, Clamp01(MathF.Max(core, glow)));
-        });
-    }
-
-    /// <summary>Moldura de obsidiana em volta do olho (amêndoa vazada).</summary>
-    static float EyeFrame(float x, float y) => MathF.Max(Eye(x, y), -(Eye(x / 0.80f, y / 0.80f) * 0.80f));
-
-    /// <summary>Meia-altura da abertura do olho na coluna x (amêndoa interna).</summary>
-    static float EyeH(float x)
-    {
-        float q = 0.7225f - Sq(x / 0.80f);
-        return q <= 0f ? 0f : Math.Max(0f, 0.80f * (-0.45f + MathF.Sqrt(q)));
-    }
-
-    /// <summary>Fundo do olho: roxo escuro brilhante, mais claro no meio, com veiazinhas.</summary>
-    static float[] ScleraTex() => Paint(S, (x, y) =>
-    {
-        float d = Eye(x / 0.82f, y / 0.82f) * 0.82f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        float h = Math.Max(EyeH(x), 0.001f);
-        float k = Clamp01(1f - MathF.Abs(y) / h);
-        var c = Mix(Rgb(0x14031E), Rgb(0x5A1E7A), k * k);
-        float n = Fbm(x * 7f + 2f, y * 7f - 1f);
-        c = Mix(c, Rgb(0xA0307A), Clamp01(1f - MathF.Abs(n - 0.5f) / 0.03f) * 0.5f * k);
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Íris verde tóxica em espiral (gira devagar), com aro escuro.</summary>
-    static float[] IrisTex() => Paint(128, (x, y) =>
-    {
-        float r = Len(x, y);
-        float a = Cover(r - 0.96f, 128);
-        if (a <= 0f) return default;
-        float ang = MathF.Atan2(y, x);
-        float rays = 0.5f + 0.5f * MathF.Sin(ang * 22f + r * 9f + Fbm(x * 4f, y * 4f) * 6f);
-        var c = Mix(Rgb(0x1E6A10), Rgb(0x9CF050), Clamp01(1f - r) * 0.7f + rays * 0.3f);
-        c = Mix(c, Rgb(0xE8FFB0), Clamp01(1f - r / 0.35f) * 0.45f);
-        c = Mix(c, Rgb(0x082A04), Clamp01((r - 0.80f) / 0.16f));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Pupila em fenda (desenhada esticada na vertical).</summary>
-    static float[] PupilTex() => Paint(64, (x, y) =>
-    {
-        float d = Len(x, y * 0.55f) - 0.55f;
-        float a = Cover(d * 0.6f, 64);
-        return a <= 0f ? default : (0.02f, 0f, 0.03f, a);
-    });
-
-    /// <summary>Pálpebras de escamas: c = 0 aberta .. 1 fechada.</summary>
-    static float[] LidTex(float c, bool rel = false) => Paint(S, (x, y) =>
-    {
-        float d = Eye(x / 0.84f, y / 0.84f) * 0.84f;
-        if (d > 0.01f || c <= 0f) return default;
-        float h = EyeH(x) * 1.05f + 0.01f;
-        float top = h * (1f - c * 1.10f), bot = -h * (1f - c * 0.90f);
-        float lidD = MathF.Min(top - y, y - bot);                    // < 0 coberto
-        float a = Cover(MathF.Max(d, lidD), S);
-        if (rel) return Lid3D(x, y, d, top, bot, lidD, a);
-        if (a <= 0f) return default;
-        bool upper = y > (top + bot) * 0.5f;
-        // Escamas: linhas em arco, roxo escuro, borda da pálpebra acesa de verde.
-        float sx = x * 9f, sy = y * 12f + (MathF.Floor(sx) % 2f) * 0.5f;
-        float scale = Clamp01(1f - MathF.Abs((sy - MathF.Floor(sy)) - 0.5f - 0.25f * MathF.Cos((sx - MathF.Floor(sx) - 0.5f) * 3f)) / 0.12f);
-        float shade = Clamp01(1f - MathF.Abs(y - (upper ? top : bot)) / 0.25f);   // mais claro perto da borda
-        var col = Mix(Rgb(0x4A1A70), Rgb(0x9A50D0), (upper ? 0.55f : 0.35f) + 0.3f * shade);
-        col = Mix(col, Rgb(0x1A0428), scale * 0.75f);
-        float edge = Clamp01(1f - (-lidD) / 0.03f);
-        col = Mix(col, Rgb(0x9CFF5A), edge * 0.9f);
-        return (col.r, col.g, col.b, a);
-    });
-
-    /// <summary>
-    /// Globo ocular 3D visto pela abertura amendoada: esfera com íris projetada na direção do olhar,
-    /// córnea brilhante, pupila redonda (0) ou em fenda (1), sombra das pálpebras e das bordas.
-    /// </summary>
-    static float[] EyeBall3D(float ax, float ay, int slit, bool goo = false) => Paint(S, (x, y) =>
-    {
-        float d = Eye(x / 0.82f, y / 0.82f) * 0.82f;
-        float a = Cover(d, S);
-        if (a <= 0f) return default;
-        const float R = 0.80f;
-        float z = MathF.Sqrt(Math.Max(0.02f, R * R - x * x - y * y));
-        var n = new System.Numerics.Vector3(x, y, z) / R;
-        var L = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(MathF.Sin(ax), MathF.Sin(ay), MathF.Cos(ax) * MathF.Cos(ay)));
-        var U = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(new System.Numerics.Vector3(0, 1, 0), L));
-        var V = System.Numerics.Vector3.Cross(L, U);
-        float ang = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(n, L), -1f, 1f));
-        const float IrisA = 0.46f;
-        float rr = ang / IrisA;
-        float pu = System.Numerics.Vector3.Dot(n, U), pv = System.Numerics.Vector3.Dot(n, V);
-        float pa = MathF.Atan2(pv, pu);
-        var light = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-0.45f, 0.65f, 0.62f));
-        float diff = Math.Max(0f, System.Numerics.Vector3.Dot(n, light));
-        (float r, float g, float b) c;
-        if (rr < 1.08f)
-        {
-            // Íris: raios verdes tóxicos, brilho interno perto da pupila, aro escuro (limbo).
-            float rays = 0.5f + 0.5f * MathF.Sin(pa * 22f + rr * 9f + Fbm(pu * 6f + 3f, pv * 6f) * 6f);
-            float crypt = Fbm(pa * 3f + 7f, rr * 5f);
-            c = Mix(Rgb(0x1A5A0C), Rgb(0x9CF050), Clamp01(1f - rr) * 0.6f + rays * 0.35f + (crypt - 0.5f) * 0.3f);
-            c = Mix(c, Rgb(0xE8FFB0), Clamp01(1f - rr / 0.38f) * 0.55f);
-            c = Mix(c, Rgb(0x061E03), Clamp01((rr - 0.82f) / 0.20f));
-            // Íris côncava sob a córnea: mais escura do lado da luz, mais clara do lado oposto.
-            float conc = Clamp01(rr) * (System.Numerics.Vector3.Dot(new System.Numerics.Vector3(pu, pv, 0), -light) * 2.5f);
-            c = Mix(c, Rgb(0xC8FF80), Clamp01(conc) * 0.30f);
-            // Pupila.
-            float pw = slit == 0 ? 0.36f : 0.11f, ph = slit == 0 ? 0.40f : 0.86f;
-            float pd = Len(rr * MathF.Cos(pa) / pw, rr * MathF.Sin(pa) / ph);
-            if (pd < 1.15f)
-            {
-                c = Mix(c, Rgb(0x8CFF40), Clamp01(1f - MathF.Abs(pd - 1.05f) / 0.10f) * 0.6f);   // aro aceso
-                c = Mix(c, Rgb(0x020004), Clamp01((1.0f - pd) / 0.08f));
-            }
-            // Borda da íris se fundindo na esclera.
-            float bl = Clamp01((rr - 1.0f) / 0.08f);
-            float lit = 0.55f + 0.55f * diff;   // a íris brilha por dentro: pouca sombra
-            if (goo)
-            {
-                // Íris boiando na gosma: borda some no líquido preto (a gosma fica embaixo, em outra camada).
-                c = (c.r * lit, c.g * lit, c.b * lit);
-                float aoI = Clamp01(-d / 0.16f);
-                float kI = 0.45f + 0.55f * aoI;
-                return (c.r * kI, c.g * kI, c.b * kI, a * (1f - bl));
-            }
-            var sc0 = Mix(Rgb(0x14031E), Rgb(0x4A1866), 0.6f);
-            c = Mix(c, sc0, bl);
-            c = (c.r * lit, c.g * lit, c.b * lit);
-        }
-        else if (goo)
-        {
-            // Brilho verde da íris vazando na gosma em volta.
-            float gl = Clamp01(1f - (rr - 1.0f) / 0.35f);
-            return gl <= 0f ? default : (0.45f, 1.0f, 0.30f, a * gl * gl * 0.35f);
-        }
-        else
-        {
-            // Esclera roxa escura e úmida, com veias.
-            float vn = Fbm(x * 7f + 2f, y * 7f - 1f);
-            c = Mix(Rgb(0x1E0630), Rgb(0x5A1E7A), 0.55f);
-            c = Mix(c, Rgb(0xB0307A), Clamp01(1f - MathF.Abs(vn - 0.5f) / 0.03f) * 0.55f);
-            float lit = 0.25f + 1.0f * diff;
-            c = (c.r * lit, c.g * lit, c.b * lit);
-        }
-        // Oclusão: escurece onde o globo some sob as bordas, mais forte embaixo da pálpebra de cima.
-        float ao = Clamp01(-d / 0.16f);
-        float topSh = Clamp01((y + 0.05f) / 0.30f) * 0.35f;
-        float k = (0.30f + 0.70f * ao) * (1f - topSh * (1f - ao));
-        c = (c.r * k, c.g * k, c.b * k);
-        // Córnea molhada: reflexo forte da luz e um reflexo menor de "janela".
-        var hv = System.Numerics.Vector3.Normalize(light + new System.Numerics.Vector3(0, 0, 1));
-        float spec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, hv)), 90f) * 1.3f;
-        float spec2 = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(0.35f, -0.25f, 1f)))), 220f) * 0.5f;
-        float sp = (spec + spec2) * (0.35f + 0.65f * ao);
-        c = Mix(c, Rgb(0xF4FFF0), Clamp01(sp));
-        // Brilho de borda (rim) esverdeado.
-        float rim = MathF.Pow(1f - n.Z, 3f) * 0.5f * ao;
-        c = Mix(c, Rgb(0x7CE04A), Clamp01(rim));
-        return (c.r, c.g, c.b, a);
-    });
-
-    /// <summary>Pálpebra 3D: escamas em relevo, borda grossa arredondada e sombra projetada no olho.</summary>
-    static (float r, float g, float b, float a) Lid3D(float x, float y, float d, float top, float bot, float lidD, float a)
-    {
-        float mid = (top + bot) * 0.5f;
-        bool upper = y > mid;
-        if (a <= 0f)
-        {
-            // Sombra da pálpebra sobre o globo (logo abaixo da borda de cima / acima da de baixo).
-            if (d > 0f) return default;
-            float gap = lidD;   // > 0: descoberto
-            float sh = upper ? Clamp01(1f - gap / 0.10f) * 0.65f : Clamp01(1f - gap / 0.05f) * 0.35f;
-            return (0.02f, 0f, 0.04f, sh * Clamp01(-d / 0.02f));
-        }
-        float depth = -lidD;   // distância para dentro da pálpebra a partir da borda
-        // Borda: rolo arredondado (normal inclina para o olho).
-        float roll = Clamp01(1f - depth / 0.07f);
-        float ny = upper ? -roll : roll;
-        // Gosma: fibras pretas molhadas acompanhando a curva da pálpebra.
-        float Hs(float px, float py)
-        {
-            float k = 1f - MathF.Abs(2f * Fbm(px * 3.2f + 5f, py * 11f + Fbm(px * 2f, py * 2f) * 2.5f) - 1f);
-            return k * k;
-        }
-        float hh = Hs(x, y), gxs = (Hs(x + 0.01f, y) - hh) / 0.01f, gys = (Hs(x, y + 0.01f) - hh) / 0.01f;
-        float tilt = 1f - roll;
-        var n = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-gxs * 0.05f * tilt, ny * 1.2f - gys * 0.05f * tilt, 0.9f));
-        var light = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-0.45f, 0.65f, 0.62f));
-        float diff = Math.Max(0f, System.Numerics.Vector3.Dot(n, light));
-        var col = Mix(Rgb(0x05030A), Rgb(0x1A0C28), hh);
-        float lit = 0.5f + 0.8f * diff;
-        col = (col.r * lit, col.g * lit, col.b * lit);
-        var hv = System.Numerics.Vector3.Normalize(light + new System.Numerics.Vector3(0, 0, 1));
-        float spec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, hv)), 60f) * 1.4f + MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, hv)), 10f) * 0.12f;
-        col = Mix(col, Rgb(0xEDE4FF), Clamp01(spec));
-        col = Mix(col, Rgb(0x8A40D0), Clamp01(MathF.Pow(1f - n.Z, 2f) * 0.8f));
-        // Linha d'água verde acesa na borda.
-        col = Mix(col, Rgb(0x9CFF5A), Clamp01(1f - depth / 0.018f) * 0.85f);
-        // Fundo das pálpebras escurecendo no canto da órbita.
-        col = Mix(col, Rgb(0x0A0012), Clamp01(1f + d / 0.05f) * 0.6f);
-        return (col.r, col.g, col.b, a);
-    }
-
-    /// <summary>Olhinho 3D da escuridão: globo verde com fenda, envolto em gosma preta brilhante, e um halo.</summary>
-    static float[] MiniEye3D() => Paint(64, (x, y) =>
-    {
-        float d = Eye(x, y * 1.4f) / 1.4f;
-        float glow = Clamp01(1f - Len(x, y * 2f) / 1.0f);
-        if (d > 0f)
-            return glow <= 0f ? default : (0.45f, 0.95f, 0.30f, glow * glow * 0.45f);
-        var light = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(-0.45f, 0.65f, 0.62f));
-        const float R = 0.95f;
-        var n = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(x, y, MathF.Sqrt(Math.Max(0.02f, R * R - x * x - y * y))));
-        float rr = Len(x, y) / 0.50f;
-        (float r, float g, float b) c;
-        if (rr < 1f)
-        {
-            float rays = 0.5f + 0.5f * MathF.Sin(MathF.Atan2(y, x) * 14f + rr * 6f);
-            c = Mix(Rgb(0x146A08), Rgb(0x7CF030), Clamp01(1f - rr) * 0.6f + rays * 0.3f);
-            c = Mix(c, Rgb(0xE0FF90), Clamp01(1f - rr / 0.3f) * 0.5f);
-            c = Mix(c, Rgb(0x0A2A04), Clamp01((rr - 0.8f) / 0.2f));
-            c = Mix(c, Rgb(0x020004), Clamp01((0.05f - MathF.Abs(x)) / 0.02f) * Clamp01((0.95f - rr) / 0.1f));   // fenda
-        }
-        else c = Mix(Rgb(0x10041A), Rgb(0x3A1458), 0.5f);
-        // Gosma preta fechando as bordas do olhinho (pálpebras líquidas).
-        float lid = Clamp01(1f + d / 0.05f);
-        var ln = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(x * 0.3f, (y > 0 ? -1f : 1f) * lid * 1.2f, 0.8f));
-        float lspec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(ln, System.Numerics.Vector3.Normalize(light + new System.Numerics.Vector3(0, 0, 1)))), 25f);
-        c = Mix(c, (0.03f + lspec * 0.9f, 0.02f + lspec * 0.9f, 0.05f + lspec), Clamp01(lid * 1.4f));
-        float lit = 0.5f + 0.6f * Math.Max(0f, System.Numerics.Vector3.Dot(n, light));
-        c = (c.r * lit, c.g * lit, c.b * lit);
-        float spec = MathF.Pow(Math.Max(0f, System.Numerics.Vector3.Dot(n, System.Numerics.Vector3.Normalize(light + new System.Numerics.Vector3(0, 0, 1)))), 220f) * (1f - lid);
-        c = Mix(c, (0.9f, 1f, 0.85f), Clamp01(spec * 1.5f));
-        c = (c.r * 1.0f, c.g * 1.25f, c.b * 0.9f);
-        return (c.r, c.g, c.b, Cover(d * 0.6f, 64));
-    });
-
-    /// <summary>Olhinho amendoado verde (para a escuridão da Lendária).</summary>
-    static float[] MiniEyeTex() => Paint(64, (x, y) =>
-    {
-        float d = Eye(x, y * 1.4f) / 1.4f;
-        float glow = Clamp01(1f - Len(x, y * 2f) / 1.0f);
-        float a = Cover(d * 0.6f, 64);
-        var c = Mix(Rgb(0x8AFF4A), Rgb(0xF0FFC8), Clamp01(1f - Len(x, y) / 0.3f) * 0.7f);
-        float pupil = Clamp01(1f - MathF.Abs(x) / 0.05f) * a;
-        c = Mix(c, Rgb(0x040008), pupil);
-        if (a <= 0f) c = Rgb(0x7CF04A);
-        return (c.r, c.g, c.b, Math.Max(a, glow * glow * 0.55f));
-    });
-
-    /// <summary>Veias de corrupção na superfície da bola, mais densas na borda.</summary>
-    static float[] CorruptVeins() => Paint(S, (x, y) =>
-    {
-        float r = Len(x, y);
-        if (r > 0.92f) return default;
-        float n1 = Fbm(x * 2.6f + 9.1f, y * 2.6f + 2.2f), n2 = Fbm(x * 4.8f - 3.3f, y * 4.8f + 6.1f);
-        float v = MathF.Max(Clamp01(1f - MathF.Abs(n1 - 0.5f) / 0.03f), 0.75f * Clamp01(1f - MathF.Abs(n2 - 0.5f) / 0.025f));
-        float rad = Clamp01((r - 0.25f) / 0.55f);
-        float a = v * rad * Clamp01((0.92f - r) / 0.04f);
-        if (a <= 0f) return default;
-        var c = Mix(Rgb(0x6AE03A), Rgb(0xE070FF), Clamp01(n2 * 1.5f - 0.3f));
-        return (c.r, c.g, c.b, a);
-    });
-
     /// <summary>Miasma: fumaça venenosa roxa em volta, com fiapos esverdeados.</summary>
     static float[] Miasma(float seed, int dark, int light, int wisp = 0x6AE03A) => Paint(S, (x, y) =>
     {
@@ -8280,16 +4459,6 @@ internal static class GemArt
         float g = Clamp01(1f - MathF.Abs(Fbm(x * 5f - seed, y * 5f) - 0.5f) / 0.04f) * 0.5f;
         c = Mix(c, Rgb(wisp), g * wisps);
         return (c.r, c.g, c.b, a);
-    });
-
-    static float[] Bubble() => Paint(P, (x, y) =>
-    {
-        float r = Len(x, y);
-        float ring = Clamp01(1f - MathF.Abs(r - 0.72f) / 0.14f);
-        float fill = r < 0.72f ? 0.25f : 0f;
-        float hl = Clamp01(1f - Len(x + 0.3f, y - 0.3f) / 0.18f);
-        var c = Mix(Rgb(0x6AE03A), (0.95f, 1f, 0.9f), Math.Max(hl, ring * 0.3f));
-        return (c.r, c.g, c.b, Clamp01(Math.Max(Math.Max(ring, fill), hl)) * Cover(r - 0.9f, P));
     });
 
     static float[] Ember() => Paint(P, (x, y) =>

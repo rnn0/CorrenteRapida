@@ -16,11 +16,9 @@ using UObject = UnityEngine.Object;
 namespace CorrenteRapida;
 
 /// <summary>
-/// Barra com um botão por Corrente. Ao clicar, o mod abre a janela
-/// "Trocar de Corrente" do ScarletInterface (se estiver fechada), aperta o
-/// "USAR" da Corrente escolhida e fecha a janela de novo.
-/// Não envia nada ao servidor por conta própria: só aperta os botões da
-/// interface original, então todas as regras (recarga, bloqueio) continuam valendo.
+/// Barra com um botão por Corrente. Ao clicar, o mod envia o comando do servidor
+/// ".classe corrente &lt;nome&gt;" (sem aparecer no chat). A janela original só é lida (estado das Correntes).
+/// O servidor valida tudo, então as regras (classe, recarga, bloqueio) continuam valendo.
 /// </summary>
 public class QuickBar : MonoBehaviour
 {
@@ -40,7 +38,6 @@ internal sealed class BarLogic
     {
         public Transform? Root;
         public GameObject? ClickTarget;
-        public Button.ButtonClickedEvent? ClickEvent;
         public Status Status;
         public Texture? ArtTex;
         public Rect ArtUv;
@@ -49,6 +46,7 @@ internal sealed class BarLogic
     sealed class SlotUI
     {
         public GameObject Go = null!;
+        public RectTransform Rt = null!;
         public Image Frame = null!;
         public Image Fill = null!;
         public RawImage Art = null!;
@@ -77,16 +75,31 @@ internal sealed class BarLogic
         public Image? ProgressImg;
         public Spr[] Last = null!;          // últimos valores aplicados (só mexe no que mudou)
         public GameObject? Holder, ProgressGo;
-        public float NextDraw, LastDim = -1f;
+        public float NextDraw, LastDim = -1f, LastInner = -1f;
     }
 
     const int PoolSize = 200;   // Caos e Sangue Lendários chegam a ~145 camadas (+ abate)
 
     // ───────── Abates: o alvo voa até a joia ativa ─────────
     readonly KillWatcher _killWatch = new();
-    sealed class KillFx { public Vector2 From; public int Slot; public float T0; public bool Absorbed; public bool Blast; }
+    sealed class KillFx { public Vector2 From; public Vector3 World; public Vector2 Offset; public int Slot; public float T0; public bool Absorbed; public bool Blast; }
+
+    /// <summary>Posição do mundo na tela (coordenadas do canvas). Recalculada todo quadro: a câmera se mexe.</summary>
+    static Vector2 WorldToCanvas(RectTransform canvasRt, Vector3 wp)
+    {
+        Vector2 screen = new(Screen.width * 0.5f, Screen.height * 0.5f);
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            var sp = cam.WorldToScreenPoint(wp);
+            if (sp.z < 0f) { sp.x = Screen.width - sp.x; sp.y = 0f; }
+            screen = new Vector2(Mathf.Clamp(sp.x, 0f, Screen.width), Mathf.Clamp(sp.y, 0f, Screen.height));
+        }
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out var local);
+        return local;
+    }
     readonly List<KillFx> _fx = new();
-    const int FxPool = 220;
+    const int FxPool = 360;
     RawImage[]? _fxImgs; RectTransform[]? _fxRts;
     readonly List<Spr> _fxBuf = new();
     readonly float[] _absorbAt = { -99f, -99f, -99f, -99f, -99f, -99f };
@@ -107,8 +120,6 @@ internal sealed class BarLogic
     static void StartBuild(bool replace)
     {
         _building = true;
-        GemArt.LuzColor = Plugin.S.LuzColor.Value.Trim();
-        GemStyle.LuzKillMode = Array.IndexOf(new[] { "fios", "feixe", "cometas", "penas", "runas", "aureola", "morcegos", "constelacao" }, Plugin.S.LuzKill.Value.Trim().ToLowerInvariant()) is int m && m >= 0 ? m : 4;
         // Fios próprios com prioridade baixa: gerar as joias leva alguns segundos de CPU e não deve
         // disputar com o jogo. Até 3 fios (metade dos núcleos), cada um pegando a próxima joia da fila;
         // as mais pesadas primeiro.
@@ -150,15 +161,12 @@ internal sealed class BarLogic
         }
     }
 
-    enum St { Idle, Opening, Clicking, Settle, Closing }
-
     const int N = 6;
     static readonly Regex Tags = new("<[^>]*>", RegexOptions.Compiled);
 
     // Janela original
     Transform? _root;
     readonly Card[] _cards = new Card[N];
-    GameObject? _closeBtn;
     bool _panelOpen;
     float _nextScan, _nextCardRefresh;
     bool _dumped;
@@ -178,15 +186,6 @@ internal sealed class BarLogic
     TMP_FontAsset? _font;
     float _nextFontLookup;
 
-    // Troca em andamento
-    St _state = St.Idle;
-    int _req = -1;
-    bool _closeAfter;
-    float _deadline;
-    int _frames;
-    CanvasGroup? _cg;
-    float _cgAlpha = 1f;
-    bool _hid;
 
     int _errors;
     float _ignoreStatusUntil;
@@ -199,7 +198,6 @@ internal sealed class BarLogic
         catch (Exception e)
         {
             if (_errors++ < 10) Plugin.L.LogWarning($"[CorrenteRapida] {e}");
-            ResetSwitch();
         }
     }
 
@@ -213,9 +211,15 @@ internal sealed class BarLogic
         TrackRightClick();
         RefreshPanel(now);
         ResolveOpener(now);
-        WarmUp(now);
-        RunSwitch(now);
-        if (_state == St.Idle && _warmStage == 0) Harvest(now);
+        if (_gcAt > 0f && now >= _gcAt && !_building)
+        {
+            // Gerar as joias usa ~300 MB temporários; o .NET não devolve isso ao Windows sozinho.
+            // Uma coleta compactando (uma vez, depois que tudo subiu para a placa de vídeo) devolve.
+            _gcAt = 0f;
+            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
+        }
+        if (!AnyActive() && Plugin.S.LastChain.Value >= 0) ApplyActive(Plugin.S.LastChain.Value);
         UpdateBar(now);
         if (Plugin.S.KillFx.Value && _bar != null && _bar.gameObject.activeInHierarchy && (_fx.Count > 0 || AnyActive())) UpdateKills(now);
         TrackUsage(now);
@@ -228,12 +232,12 @@ internal sealed class BarLogic
         bool wasOpen = _panelOpen;
         _panelOpen = Alive(_root) && _root!.gameObject.activeInHierarchy;
 
-        // Procurar a janela varre todos os textos da interface (pesado): só quando ainda não a
-        // conhecemos, e no máximo a cada 2 s, a não ser que estejamos abrindo ela.
-        bool urgent = _state == St.Opening || _warmStage == 1;
-        if (!_panelOpen && (urgent || (now >= _nextScan && !Alive(_root))))
+        // Procurar a janela varre todos os textos da interface, e a interface acumula textos numa sessão
+        // longa (chat, nomes): cada varredura fica mais cara. Por isso só procura logo depois de um clique
+        // (a janela só abre por clique), não a cada 2 s para sempre.
+        if (!_panelOpen && now < _lastClickTime + 2f && now >= _nextScan && !Alive(_root))
         {
-            _nextScan = now + 2f;
+            _nextScan = now + 0.5f;
             if (ScanForPanel()) _panelOpen = true;
         }
 
@@ -270,7 +274,7 @@ internal sealed class BarLogic
     void OnPanelOpened(float now)
     {
         // Aprende qual botão abriu a janela: o último clique feito pouco antes dela aparecer.
-        if (_state == St.Idle && _warmStage == 0 && _lastClick != null && Alive(_lastClick) && now - _lastClickTime < 1.5f
+        if (_lastClick != null && Alive(_lastClick) && now - _lastClickTime < 1.5f
             && !IsUnder(_lastClick.transform, _root!))
         {
             string path = PathOf(_lastClick.transform);
@@ -285,115 +289,9 @@ internal sealed class BarLogic
 
         ReadCards();
         if (Plugin.S.DumpPanel.Value && !_dumped) { _dumped = true; Dump(); }
-        LearnPanelLayer();
     }
 
-    // ───────── pré-carregamento invisível ao entrar no servidor ─────────
-    // O mod guarda (em arquivo) em qual camada da interface a janela aparece. Na sessão seguinte,
-    // deixa essa camada invisível, abre a janela, aprende os botões, fecha e mostra a camada de novo.
 
-    int _warmStage;          // 0 parado, 1 abrindo, 2 fechando
-    bool _warmDone;
-    float _openerSince = -1f, _warmDeadline;
-    int _warmFrames;
-    CanvasGroup? _warmCg;
-    float _warmAlpha = 1f;
-
-    void LearnPanelLayer()
-    {
-        if (!Alive(_root) || _root!.parent == null) return;
-        var cv = _root.parent.GetComponentInParent<Canvas>();
-        if (cv == null) return;
-        string path = PathOf(cv.transform);
-        if (path == Plugin.S.PanelLayerPath.Value) return;
-        Plugin.S.PanelLayerPath.Value = path;
-        Plugin.S.File.Save();
-        Plugin.L.LogInfo($"[CorrenteRapida] Camada da janela aprendida: {path}");
-    }
-
-    void WarmUp(float now)
-    {
-        if (_warmDone || !Plugin.S.Preload.Value) return;
-        switch (_warmStage)
-        {
-            case 0:
-            {
-                if (_panelOpen) { _warmDone = true; return; }        // você mesmo já abriu
-                if (_state != St.Idle) return;
-                if (!OpenerVisible) { _openerSince = -1f; return; }
-                if (_openerSince < 0f) { _openerSince = now; return; }
-                if (now - _openerSince < 3f) return;                 // espera o HUD terminar de carregar
-
-                string path = Plugin.S.PanelLayerPath.Value;
-                var layer = string.IsNullOrEmpty(path) ? null : GameObject.Find(path);
-                if (layer == null) { _warmDone = true; return; }     // sem camada conhecida: não arrisca aparecer
-                _warmCg = layer.GetComponent<CanvasGroup>() ?? layer.AddComponent<CanvasGroup>();
-                _warmAlpha = _warmCg.alpha;
-                _warmCg.alpha = 0f;
-                _warmStage = 1;
-                _warmDeadline = now + 2.5f;
-                _nextScan = 0f;
-                if (!Click(_opener!)) FinishWarm("não consegui apertar o botão de abrir");
-                break;
-            }
-            case 1:
-                if (_panelOpen)
-                {
-                    // Esconde a própria janela também (caso a camada não esconda tudo).
-                    if (Alive(_root))
-                    {
-                        _warmRootCg = _root!.GetComponent<CanvasGroup>() ?? _root.gameObject.AddComponent<CanvasGroup>();
-                        _warmRootAlpha = _warmRootCg.alpha;
-                        _warmRootCg.alpha = 0f;
-                    }
-                    ReadCards();
-                    CloseForWarm();
-                    _warmStage = 2;
-                    _warmDeadline = now + 1.5f;
-                    _warmRetry = false;
-                }
-                else if (now > _warmDeadline) FinishWarm("a janela não abriu a tempo");
-                break;
-            case 2:
-            {
-                // Só termina quando a janela realmente fechou (antes reabria sem querer se o fechamento demorasse).
-                if (_panelOpen && now < _warmDeadline) return;
-                if (_panelOpen && !_warmRetry)
-                {
-                    _warmRetry = true;
-                    _warmDeadline = now + 1.5f;
-                    CloseForWarm();
-                    return;
-                }
-                int known = 0;
-                foreach (var c in _cards) if (c?.ClickTarget != null && Alive(c.ClickTarget)) known++;
-                FinishWarm(_panelOpen ? "a janela não fechou" : null, known);
-                break;
-            }
-        }
-    }
-
-    CanvasGroup? _warmRootCg;
-    float _warmRootAlpha = 1f;
-    bool _warmRetry;
-
-    void CloseForWarm()
-    {
-        if (_closeBtn != null && Alive(_closeBtn)) Click(_closeBtn);
-        else if (_opener != null && Alive(_opener)) Click(_opener);
-    }
-
-    void FinishWarm(string? error, int known = 0)
-    {
-        if (_warmRootCg != null && Alive(_warmRootCg)) _warmRootCg.alpha = _warmRootAlpha;
-        _warmRootCg = null;
-        if (_warmCg != null && Alive(_warmCg)) _warmCg.alpha = _warmAlpha;
-        _warmCg = null;
-        _warmStage = 0;
-        _warmDone = true;
-        if (error != null) Plugin.L.LogWarning($"[CorrenteRapida] Pré-carregamento cancelado: {error}.");
-        else Plugin.L.LogInfo($"[CorrenteRapida] Pré-carregamento invisível concluído: {known} botão(ões) conhecido(s).");
-    }
 
     /// <param name="updateStatus">
     /// false = só aprende botões (janela escondida, cujo estado pode estar desatualizado).
@@ -448,8 +346,6 @@ internal sealed class BarLogic
                 if (card.ClickTarget == null || !Alive(card.ClickTarget) || card.ClickTarget.GetInstanceID() != target.GetInstanceID())
                     learned++;
                 card.ClickTarget = target;
-                // Guarda também a ação do botão: ela continua existindo mesmo se a janela for destruída.
-                if (b != null && IsUnder(b.transform, cur) && b.onClick != null) card.ClickEvent = b.onClick;
             }
 
             if (Plugin.S.UseCardArt.Value && card.ArtTex == null) FindArt(card);
@@ -465,23 +361,8 @@ internal sealed class BarLogic
             if (!confirmed && Time.unscaledTime <= _ignoreStatusUntil) ApplyActive(_pendingActive);
         }
 
-        // Botão de fechar: um botão da janela que não pertence a nenhum cartão.
-        _closeBtn = null;
-        GameObject? fallback = null;
-        foreach (var b in _root.GetComponentsInChildren<Button>(true))
-        {
-            bool inCard = false;
-            foreach (var cr in cardRoots) if (IsUnder(b.transform, cr)) { inCard = true; break; }
-            if (inCard) continue;
-            string name = b.gameObject.name.ToLowerInvariant();
-            string label = "";
-            foreach (var t in b.GetComponentsInChildren<TMP_Text>(true)) label += Norm(t.text);
-            if (name.Contains("close") || name.Contains("fechar") || name.Contains("exit")
-                || label is "X" or "✕" or "×" or "✖")
-            { _closeBtn = b.gameObject; break; }
-            fallback ??= b.gameObject;
-        }
-        _closeBtn ??= fallback;
+        // Janela velha/incompleta sem nenhuma ATIVA: mantém a última Corrente que sabemos estar ativa.
+        if (updateStatus && !AnyActive() && Plugin.S.LastChain.Value >= 0) ApplyActive(Plugin.S.LastChain.Value);
         return learned;
     }
 
@@ -504,45 +385,6 @@ internal sealed class BarLogic
         int active = -1;
         for (int i = 0; i < N; i++) if (_cards[i]?.Status == Status.Active) { active = i; break; }
         if (active >= 0) _usage.Add(active, dt, now);
-    }
-
-    // ───────── aprender botões pela janela escondida ─────────
-    // O ScarletInterface recria os cartões mesmo com a janela fechada. Depois de cada troca
-    // o cartão da Corrente que deixamos passa a ter um USAR: lendo a janela escondida,
-    // aprendemos esse botão e não precisamos abrir a janela para voltar a ela.
-
-    float _harvestAt = float.MaxValue;
-
-    void ScheduleHarvest() => _harvestAt = Time.unscaledTime + 1.2f;
-
-    void Harvest(float now)
-    {
-        if (now < _harvestAt || _panelOpen) return;
-        _harvestAt = float.MaxValue;
-        if (!Alive(_root) && !FindHiddenPanel()) return;
-        int learned = ReadCards(updateStatus: false);
-        int known = 0;
-        foreach (var c in _cards) if (c?.ClickTarget != null && Alive(c.ClickTarget)) known++;
-        if (learned > 0)
-            Plugin.L.LogInfo($"[CorrenteRapida] Janela escondida lida: {learned} botão(ões) novo(s), {known} conhecido(s).");
-    }
-
-    /// <summary>Procura a janela mesmo desativada (busca mais pesada, só depois de uma troca).</summary>
-    bool FindHiddenPanel()
-    {
-        foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<TMP_Text>()))
-        {
-            var t = o.TryCast<TMP_Text>();
-            if (t == null || !Norm(t.text).Contains("TROCAR DE CORRENTE")) continue;
-            if (!t.gameObject.scene.IsValid()) continue; // ignora prefabs/arquivos, só objetos da cena
-            Transform cur = t.transform;
-            while (cur.parent != null)
-            {
-                cur = cur.parent;
-                if (CountTitles(cur) >= 4) { _root = cur; return true; }
-            }
-        }
-        return false;
     }
 
     void FindArt(Card card)
@@ -593,13 +435,12 @@ internal sealed class BarLogic
 
     void TrackMouse(float now)
     {
-        if (_state != St.Idle || _warmStage != 0) return;
         bool down;
         try { down = Input.GetMouseButtonDown(0); } catch { return; }
         if (!down) return;
 
         var es = EventSystem.current;
-        if (es == null) return;
+        if (es == null || !es.IsPointerOverGameObject()) return;   // clique no mundo (ataque): nem procura na interface
         var ped = new PointerEventData(es);
         var mp = Input.mousePosition;
         ped.position = new Vector2(mp.x, mp.y);
@@ -641,7 +482,7 @@ internal sealed class BarLogic
         if (!down) return;
 
         var es = EventSystem.current;
-        if (es == null) return;
+        if (es == null || !es.IsPointerOverGameObject()) return;   // clique no mundo (ataque): nem procura na interface
         var ped = new PointerEventData(es);
         var mp = Input.mousePosition;
         ped.position = new Vector2(mp.x, mp.y);
@@ -658,7 +499,7 @@ internal sealed class BarLogic
     void ResolveOpener(float now)
     {
         if (Alive(_opener) || now < _nextOpenerLookup) return;
-        _nextOpenerLookup = now + 0.5f;
+        _nextOpenerLookup = now + 2f;   // botão sumido (outra classe, tela de carregamento): procura com calma
         string path = Plugin.S.OpenerPath.Value;
         if (string.IsNullOrEmpty(path))
         {
@@ -678,189 +519,30 @@ internal sealed class BarLogic
 
     void OnSlotClicked(int i)
     {
-        try
-        {
-            if (_state != St.Idle || _warmStage != 0) return;
-            float t0 = Time.unscaledTime;
-            if (t0 < _cooldownUntil || i == _pendingActive) return;
-            var st = _cards[i]?.Status ?? Status.Unknown;
-            if (st == Status.Locked || st == Status.Active) return;
-
-            _req = i;
-            float now = Time.unscaledTime;
-            var cached = _cards[i];
-            if (!_panelOpen && Plugin.S.DirectSwitch.Value && cached != null)
-            {
-                // 1) A janela fechada continua existindo: aperta o USAR dela sem abrir nada.
-                if (cached.ClickTarget != null && Alive(cached.ClickTarget) && ClickButtonOnly(cached.ClickTarget))
-                {
-                    MarkSwitched(i);
-                    Plugin.L.LogInfo($"[CorrenteRapida] Troca direta (botão guardado): {Settings.Titles[i]}");
-                    return;
-                }
-                // 2) A janela foi destruída: executa a ação que o USAR dela tinha.
-                if (cached.ClickEvent != null)
-                {
-                    try
-                    {
-                        cached.ClickEvent.Invoke();
-                        MarkSwitched(i);
-                        Plugin.L.LogInfo($"[CorrenteRapida] Troca direta (ação guardada): {Settings.Titles[i]}");
-                        return;
-                    }
-                    catch (Exception e)
-                    {
-                        cached.ClickEvent = null;
-                        Plugin.L.LogWarning($"[CorrenteRapida] Ação guardada de {Settings.Titles[i]} falhou: {e.Message}");
-                    }
-                }
-                Plugin.L.LogInfo($"[CorrenteRapida] Abrindo a janela para {Settings.Titles[i]}: "
-                    + (cached.ClickTarget == null ? "botão ainda não visto" : "botão guardado não existe mais")
-                    + (cached.ClickEvent == null ? ", sem ação guardada." : "."));
-            }
-
-            if (_panelOpen)
-            {
-                _closeAfter = false;
-                _state = St.Clicking;
-                _deadline = now + 1f;
-            }
-            else if (OpenerVisible)
-            {
-                _closeAfter = true;
-                _state = St.Opening;
-                _deadline = now + 2f;
-                _nextScan = 0f;
-                if (Plugin.S.HidePanelDuringSwitch.Value && Alive(_root)) HidePanel();
-                if (!Click(_opener!))
-                {
-                    Plugin.L.LogWarning("[CorrenteRapida] Não consegui apertar o botão de abrir a janela.");
-                    ResetSwitch();
-                }
-            }
-            else
-            {
-                Plugin.L.LogInfo("[CorrenteRapida] Ainda não sei qual botão abre a janela. Abra-a uma vez pelo botão normal.");
-            }
-        }
-        catch (Exception e) { Plugin.L.LogWarning($"[CorrenteRapida] {e}"); ResetSwitch(); }
-    }
-
-    void RunSwitch(float now)
-    {
-        switch (_state)
-        {
-            case St.Opening:
-                if (_panelOpen)
-                {
-                    if (Plugin.S.HidePanelDuringSwitch.Value && !_hid) HidePanel();
-                    ReadCards();
-                    _state = St.Clicking;
-                    _deadline = now + 1.5f;
-                    goto case St.Clicking;
-                }
-                if (now > _deadline)
-                {
-                    Plugin.L.LogWarning("[CorrenteRapida] A janela não abriu a tempo.");
-                    ResetSwitch();
-                }
-                break;
-
-            case St.Clicking:
-            {
-                var card = _cards[_req];
-                if (card?.ClickTarget == null || !Alive(card.ClickTarget))
-                {
-                    // A janela pode levar alguns quadros para montar os cartões.
-                    if (now < _deadline) { ReadCards(); break; }
-                    Plugin.L.LogWarning($"[CorrenteRapida] Não achei o botão USAR de {Settings.Titles[_req]}.");
-                    _state = St.Settle; _frames = 1;
-                    break;
-                }
-                if (Click(card.ClickTarget)) MarkSwitched(_req);
-                else Plugin.L.LogWarning("[CorrenteRapida] O botão USAR não respondeu ao clique.");
-                _state = St.Settle;
-                _frames = 3;
-                break;
-            }
-
-            case St.Settle:
-                if (--_frames > 0) break;
-                if (_closeAfter && _panelOpen)
-                {
-                    if (_closeBtn != null && Alive(_closeBtn)) Click(_closeBtn);
-                    else if (OpenerVisible) Click(_opener!);
-                }
-                _state = St.Closing;
-                _frames = 3;
-                break;
-
-            case St.Closing:
-                if (--_frames > 0) break;
-                ResetSwitch();
-                break;
-        }
+        float now = Time.unscaledTime;
+        if (now < _cooldownUntil || i == _pendingActive) return;
+        var st = _cards[i]?.Status ?? Status.Unknown;
+        if (st == Status.Locked || st == Status.Active) return;
+        // Comando do servidor: não abre janela nem aparece no chat. O servidor valida a troca.
+        if (ChatCommand.Switch(i)) MarkSwitched(i);
+        else Plugin.L.LogInfo("[CorrenteRapida] Ainda não dá para trocar (personagem não carregado).");
     }
 
     void ApplyActive(int i)
     {
+        if (i < 0 || i >= N) return;
+        _cards[i] ??= new Card();
+        if (Plugin.S.LastChain.Value != i) Plugin.S.LastChain.Value = i;   // a próxima sessão já começa sabendo
         foreach (var c in _cards) if (c != null && c.Status == Status.Active) c.Status = Status.Available;
         if (_cards[i] != null) _cards[i].Status = Status.Active;
     }
 
     void MarkSwitched(int i)
     {
-        ScheduleHarvest();
         _cooldownUntil = Time.unscaledTime + Math.Max(0.2f, Plugin.S.MinInterval.Value);
         ApplyActive(i);
         _pendingActive = i;
         _ignoreStatusUntil = Time.unscaledTime + 4f;
-    }
-
-    void HidePanel()
-    {
-        if (!Alive(_root)) return;
-        _cg = _root!.GetComponent<CanvasGroup>() ?? _root.gameObject.AddComponent<CanvasGroup>();
-        _cgAlpha = _cg.alpha;
-        _cg.alpha = 0f;
-        _hid = true;
-    }
-
-    void ResetSwitch()
-    {
-        if (_hid && _cg != null && Alive(_cg)) _cg.alpha = _cgAlpha;
-        _hid = false;
-        _cg = null;
-        _state = St.Idle;
-        _req = -1;
-    }
-
-    static bool ClickButtonOnly(GameObject go)
-    {
-        var b = go.GetComponent<Button>();
-        if (b == null) b = go.GetComponentInParent<Button>(true);
-        if (b == null || !b.interactable) return false;
-        b.onClick.Invoke();
-        return true;
-    }
-
-    static bool Click(GameObject go)
-    {
-        var b = go.GetComponent<Button>();
-        if (b == null) b = go.GetComponentInParent<Button>(true);
-        if (b != null && b.interactable)
-        {
-            b.onClick.Invoke();
-            return true;
-        }
-
-        var es = EventSystem.current;
-        if (es == null) return false;
-        var ped = new PointerEventData(es) { button = PointerEventData.InputButton.Left };
-        Transform? t = go.transform;
-        for (int k = 0; k < 6 && t != null; k++, t = t.parent)
-            if (ExecuteEvents.Execute(t.gameObject, ped, ExecuteEvents.pointerClickHandler)) return true;
-        return false;
     }
 
     // ───────────────────────────── nossa barra ─────────────────────────────
@@ -894,6 +576,7 @@ internal sealed class BarLogic
     {
         var s = new SlotUI();
         s.Go = NewRect(Settings.Short[i], parent);
+        s.Rt = s.Go.GetComponent<RectTransform>();
         s.Frame = s.Go.AddComponent<Image>();
         s.Frame.color = Hex("#3A2A1A");
 
@@ -938,6 +621,7 @@ internal sealed class BarLogic
             _atlasTex[i] = UploadAtlas(ad);
         }
         ad.Bytes = null!;   // já está na placa de vídeo: libera a cópia na memória
+        _gcAt = Time.unscaledTime + 3f;
         g.Atlas = _atlasTex[i];
         g.Uv = ad.Uv; g.Px = ad.Px;
         g.Pool = new RawImage[PoolSize];
@@ -1083,21 +767,6 @@ internal sealed class BarLogic
         return tex;
     }
 
-    static Texture2D MakeTex(float[] px, int n)
-    {
-        var tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
-        tex.filterMode = FilterMode.Trilinear;
-        tex.wrapMode = TextureWrapMode.Clamp;
-        tex.hideFlags = HideFlags.HideAndDontSave;
-        var cols = new Color32[n * n];
-        static byte B(float v) => (byte)Math.Clamp((int)(v * 255f + 0.5f), 0, 255);
-        for (int i = 0; i < cols.Length; i++)
-            cols[i] = new Color32(B(px[i * 4]), B(px[i * 4 + 1]), B(px[i * 4 + 2]), B(px[i * 4 + 3]));
-        tex.SetPixels32(cols);
-        tex.Apply(true, true);
-        return tex;
-    }
-
     void AnimateGem(SlotUI s, int idx, Status st, bool preview = false)
     {
         var g = s.Gem!;
@@ -1159,7 +828,8 @@ internal sealed class BarLogic
         g.Style.Frame(e, now, level, flash, g.Buf);
         float inner = Plugin.S.ButtonSize.Value - 4f;
         float dim = st == Status.Locked ? 0.35f : 1f;
-        if (dim != g.LastDim) { g.LastDim = dim; for (int q = 0; q < PoolSize; q++) g.Last[q].Tex = -1; }
+        // Mudou o escurecimento ou o tamanho do botão: refaz todas as camadas (senão as paradas ficam no tamanho antigo).
+        if (dim != g.LastDim || inner != g.LastInner) { g.LastDim = dim; g.LastInner = inner; for (int q = 0; q < PoolSize; q++) g.Last[q].Tex = -1; }
         int k = 0, used = 0;
         float eps = 0.25f / Math.Max(1f, inner);
         for (; k < g.Buf.Count && used < PoolSize; k++)
@@ -1206,7 +876,7 @@ internal sealed class BarLogic
                 var p = new Vector2(mp.x, mp.y);
                 for (int i = 0; i < N; i++)
                 {
-                    var rt = _slots[i].Go.GetComponent<RectTransform>();
+                    var rt = _slots[i].Rt;
                     if (RectTransformUtility.RectangleContainsScreenPoint(rt, p, null)) { idx = i; break; }
                 }
             }
@@ -1290,7 +960,7 @@ internal sealed class BarLogic
         _legend.text = txt;
 
         float size = Plugin.S.ButtonSize.Value, gap = Gap;
-        _legend.rectTransform.anchoredPosition = new Vector2(idx * (size + gap) + size / 2f, -size / 2f - 4f);
+        _legend.rectTransform.anchoredPosition = SlotPos(idx, size, gap) + new Vector2(size / 2f, -size / 2f - 4f);
         _legend.transform.SetAsLastSibling();
     }
 
@@ -1315,18 +985,33 @@ internal sealed class BarLogic
 
     bool _laidOutWithStyles;
 
+    /// <summary>Colunas e linhas da barra: tudo numa fila ou em grade 3×2.</summary>
+    static (int cols, int rows) Grid => Plugin.S.Layout.Value == "Grade" ? (3, 2) : (N, 1);
+
+    /// <summary>Posição (canto esquerdo, meio) do botão i dentro da barra.</summary>
+    static Vector2 SlotPos(int i, float size, float gap)
+    {
+        var (cols, rows) = Grid;
+        int c = i % cols, r = i / cols;
+        return new Vector2(c * (size + gap), ((rows - 1) * 0.5f - r) * (size + gap));
+    }
+
+    (float size, string layout) _laidOut;
+
     void LayoutSlots()
     {
         _laidOutWithStyles = _styles != null;
         float size = Plugin.S.ButtonSize.Value, gap = Gap;
-        _bar!.sizeDelta = new Vector2(N * size + (N - 1) * gap, size);
+        _laidOut = (size, Plugin.S.Layout.Value);
+        var (cols, rows) = Grid;
+        _bar!.sizeDelta = new Vector2(cols * size + (cols - 1) * gap, rows * size + (rows - 1) * gap);
         for (int i = 0; i < N; i++)
         {
-            var rt = _slots[i].Go.GetComponent<RectTransform>();
+            var rt = _slots[i].Rt;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);
             rt.sizeDelta = new Vector2(size, size);
-            rt.anchoredPosition = new Vector2(i * (size + gap), 0f);
+            rt.anchoredPosition = SlotPos(i, size, gap);
         }
     }
 
@@ -1363,7 +1048,7 @@ internal sealed class BarLogic
                 s.Label.SetAllDirty();
             }
 
-            if (!_laidOutWithStyles && _styles != null) LayoutSlots();
+            if ((!_laidOutWithStyles && _styles != null) || _laidOut != (Plugin.S.ButtonSize.Value, Plugin.S.Layout.Value)) LayoutSlots();
             if (s.Gem == null && _styles != null && !builtThisFrame) { BuildGem(s, i, _styles[i]); builtThisFrame = true; }
             if (s.Gem != null)
             {
@@ -1402,33 +1087,32 @@ internal sealed class BarLogic
         return false;
     }
 
+    float _nextDropLog, _fxNextDraw, _gcAt;
+    RectTransform? _canvasRt;
+
     void UpdateKills(float now)
     {
         _killWatch.Update();
-        var canvasRt = _canvasGo?.GetComponent<RectTransform>();
+        if (_canvasRt == null && _canvasGo != null) _canvasRt = _canvasGo.GetComponent<RectTransform>();
+        var canvasRt = _canvasRt;
         if (canvasRt == null) { _killWatch.Kills.Clear(); return; }
         while (_killWatch.Kills.Count > 0)
         {
             var (wp, vblood) = _killWatch.Kills.Dequeue();
             int slot = -1;
             for (int i = 0; i < N; i++) if (_cards[i]?.Status == Status.Active && _slots[i].Gem != null) { slot = i; break; }
-            if (slot < 0 || _fx.Count >= (vblood ? 12 : 4)) continue;
-            Vector2 screen = new(Screen.width * 0.5f, Screen.height * 0.5f);
-            var cam = Camera.main;
-            if (cam != null)
+            if (slot < 0 || _fx.Count >= (vblood ? 12 : 4))
             {
-                var sp = cam.WorldToScreenPoint(wp);
-                if (sp.z < 0f) { sp.x = Screen.width - sp.x; sp.y = 0f; }
-                screen = new Vector2(Mathf.Clamp(sp.x, 0f, Screen.width), Mathf.Clamp(sp.y, 0f, Screen.height));
+                if (now >= _nextDropLog) { _nextDropLog = now + 30f; Plugin.L.LogInfo($"[CorrenteRapida] Abates: efeito descartado ({(slot < 0 ? "nenhuma Corrente ativa" : $"{_fx.Count} efeitos na tela")})."); }
+                continue;
             }
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screen, null, out var local);
-            if (!vblood) { _fx.Add(new KillFx { From = local, Slot = slot, T0 = now }); continue; }
+            if (!vblood) { _fx.Add(new KillFx { World = wp, Slot = slot, T0 = now }); continue; }
             // V Blood: três levas de energia (de pontos um pouco diferentes do corpo) e uma explosão na joia
             // quando a última chega.
             var st = _slots[slot].Gem!.Style;
             float u0 = Plugin.S.ButtonSize.Value;
             for (int w = 0; w < 3; w++)
-                _fx.Add(new KillFx { From = local + new Vector2((w - 1) * u0 * 0.9f, (w == 1 ? 0.5f : -0.2f) * u0), Slot = slot, T0 = now + w * 0.28f });
+                _fx.Add(new KillFx { World = wp, Offset = new Vector2((w - 1) * u0 * 0.9f, (w == 1 ? 0.5f : -0.2f) * u0), Slot = slot, T0 = now + w * 0.28f });
             _fx.Add(new KillFx { Slot = slot, T0 = now + 2 * 0.28f + st.KillArriveT, Blast = true });
         }
         if (_fx.Count == 0 && _fxImgs == null) return;
@@ -1452,6 +1136,10 @@ internal sealed class BarLogic
                 _fxImgs[k] = img; _fxRts[k] = rt;
             }
         }
+        // Mesmo limite de quadros da joia ativa: redesenhar os efeitos a 40 fps em vez de a cada quadro.
+        float fxFps = Plugin.S.ActiveFps.Value;
+        if (fxFps > 0f && now < _fxNextDraw) return;
+        _fxNextDraw = now + (fxFps > 0f ? 1f / fxFps : 0f);
         float unit = Plugin.S.ButtonSize.Value - 4f;
         int used = 0;
         for (int f = _fx.Count - 1; f >= 0; f--)
@@ -1466,7 +1154,7 @@ internal sealed class BarLogic
             {
                 if (p > GemStyle.VBloodBlastDur) { _fx.RemoveAt(f); continue; }
                 if (!fx.Absorbed) { fx.Absorbed = true; _absorbAt[fx.Slot] = now; gem.Settled = false; }
-                var brt = _slots[fx.Slot].Go.GetComponent<RectTransform>();
+                var brt = _slots[fx.Slot].Rt;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, RectTransformUtility.WorldToScreenPoint(null, brt.position), null, out var bto);
                 _fxBuf.Clear();
                 style.VBloodBlast(p, now, bto.x, bto.y, unit, _fxBuf);
@@ -1486,9 +1174,10 @@ internal sealed class BarLogic
             }
             if (!fx.Absorbed && p >= style.KillArriveT) { fx.Absorbed = true; _absorbAt[fx.Slot] = now; gem.Settled = false; }
             if (p > style.KillDur + 0.1f) { _fx.RemoveAt(f); continue; }
-            var srt = _slots[fx.Slot].Go.GetComponent<RectTransform>();
+            var srt = _slots[fx.Slot].Rt;
             var sScreen = RectTransformUtility.WorldToScreenPoint(null, srt.position);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, sScreen, null, out var to);
+            fx.From = WorldToCanvas(canvasRt, fx.World) + fx.Offset;   // acompanha a câmera
             _fxBuf.Clear();
             style.KillTravel(p, now, fx.From.x, fx.From.y, to.x, to.y, unit, _fxBuf);
             foreach (var sp in _fxBuf)
@@ -1507,18 +1196,17 @@ internal sealed class BarLogic
         for (int k = used; k < FxPool; k++) if (_fxImgs[k].enabled) _fxImgs[k].enabled = false;
     }
 
-    // ───────── Menu de aparência (engrenagem ao lado da barra) ─────────
+    // ───────── Menu da engrenagem (ao lado da barra): animações de abate ─────────
     RectTransform? _gear, _menu;
-    TextMeshProUGUI? _optColor, _optStatus;
-    static readonly string[] LuzColors = { "Diamante", "TopazioDourado", "Citrino", "Champanhe", "SafiraClara" };
-    static readonly string[] LuzColorNames = { "Diamante", "Topázio dourado", "Citrino", "Champanhe", "Safira clara" };
+    TextMeshProUGUI? _optBlood, _optCorr, _optSize, _optLayout;
+    static readonly float[] Sizes = { 32f, 38f, 44f, 52f };
 
     void UpdateMenu()
     {
         if (_bar == null) return;
         if (_gear == null)
         {
-            var gg = NewRect("Aparencia", _bar);
+            var gg = NewRect("Opcoes", _bar);
             _gear = gg.GetComponent<RectTransform>();
             _gear.anchorMin = _gear.anchorMax = new Vector2(0f, 0.5f);
             _gear.pivot = new Vector2(0.5f, 0.5f);
@@ -1529,32 +1217,36 @@ internal sealed class BarLogic
             b.targetGraphic = raw;
             b.onClick.AddListener(DelegateSupport.ConvertDelegate<UnityAction>(new Action(() => { if (_menu != null) _menu.gameObject.SetActive(!_menu.gameObject.activeSelf); })));
 
-            var mg = NewRect("MenuAparencia", _bar);
+            var mg = NewRect("MenuOpcoes", _bar);
             _menu = mg.GetComponent<RectTransform>();
             _menu.anchorMin = _menu.anchorMax = new Vector2(0f, 0.5f);
             _menu.pivot = new Vector2(1f, 0f);
-            _menu.sizeDelta = new Vector2(220f, 64f);
+            _menu.sizeDelta = new Vector2(250f, 120f);
             var bg = mg.AddComponent<Image>();
             bg.color = new Color(0.06f, 0.04f, 0.06f, 0.92f);
-            _optColor = MenuButton(_menu, 0, () =>
-            {
-                int k = Array.IndexOf(LuzColors, Plugin.S.LuzColor.Value);
-                Plugin.S.LuzColor.Value = LuzColors[(k + 1) % LuzColors.Length];
-                Rebuild();
-            });
-            _optStatus = MenuButton(_menu, 1, () => { });
+            _optBlood = MenuButton(_menu, 0, () => Cycle(Plugin.S.BloodKill, Settings.BloodKills));
+            _optCorr = MenuButton(_menu, 1, () => Cycle(Plugin.S.CorrKill, Settings.CorrKills));
+            _optSize = MenuButton(_menu, 2, () => { int k = Array.IndexOf(Sizes, Plugin.S.ButtonSize.Value); Plugin.S.ButtonSize.Value = Sizes[(k + 1) % Sizes.Length]; });
+            _optLayout = MenuButton(_menu, 3, () => Cycle(Plugin.S.Layout, Settings.Layouts));
             mg.SetActive(false);
         }
         float size = Plugin.S.ButtonSize.Value, gap = Gap;
-        float right = N * size + (N - 1) * gap;
-        _gear.anchoredPosition = new Vector2(right + 18f, 0f);
-        _menu!.anchoredPosition = new Vector2(right + 28f, size * 0.5f + 6f);
+        float right = Grid.cols * size + (Grid.cols - 1) * gap;
+        SetPos(_gear, new Vector2(right + 18f, 0f));
+        SetPos(_menu!, new Vector2(right + 28f, _bar.sizeDelta.y * 0.5f + 6f));
         if (!_menu.gameObject.activeSelf) return;
-        foreach (var t in new[] { _optColor, _optStatus })
+        foreach (var t in new[] { _optBlood, _optCorr, _optSize, _optLayout })
             if (t != null && _font != null && t.font != _font) { t.font = _font; t.fontSharedMaterial = _font.material; }
-        int ci = Math.Max(0, Array.IndexOf(LuzColors, Plugin.S.LuzColor.Value));
-        _optColor!.text = "Cor da Luz: <b>" + LuzColorNames[ci] + "</b>";
-        _optStatus!.text = _building ? "<size=85%>Gerando as joias…</size>" : "<size=80%>clique para trocar</size>";
+        _optBlood!.text = "Abate do Sangue: <b>" + Settings.BloodKillNames[Math.Max(0, Array.IndexOf(Settings.BloodKills, Plugin.S.BloodKill.Value))] + "</b>";
+        _optSize!.text = "Tamanho: <b>" + Plugin.S.ButtonSize.Value.ToString("0") + "</b>";
+        _optLayout!.text = "Disposição: <b>" + (Plugin.S.Layout.Value == "Grade" ? "Grade 3×2" : "Linha") + "</b>";
+        _optCorr!.text = "Abate da Corrompida: <b>" + Settings.CorrKillNames[Math.Max(0, Array.IndexOf(Settings.CorrKills, Plugin.S.CorrKill.Value))] + "</b>";
+    }
+
+    static void Cycle(BepInEx.Configuration.ConfigEntry<string> c, string[] opts)
+    {
+        int k = Array.IndexOf(opts, c.Value);
+        c.Value = opts[(k + 1) % opts.Length];   // SettingChanged aplica nas joias; vale no próximo abate
     }
 
     TextMeshProUGUI MenuButton(RectTransform parent, int row, Action onClick)
@@ -1566,7 +1258,7 @@ internal sealed class BarLogic
         rt.sizeDelta = new Vector2(-12f, 26f);
         rt.anchoredPosition = new Vector2(0f, -6f - row * 28f);
         var img = go.AddComponent<Image>();
-        img.color = row < 1 ? new Color(1f, 1f, 1f, 0.06f) : new Color(0f, 0f, 0f, 0f);
+        img.color = new Color(1f, 1f, 1f, 0.06f);
         var t = NewRect("Texto", go.transform);
         Stretch(t, 4f);
         var tmp = t.AddComponent<TextMeshProUGUI>();
@@ -1574,20 +1266,30 @@ internal sealed class BarLogic
         tmp.alignment = TextAlignmentOptions.Left;
         tmp.enableWordWrapping = false;
         tmp.raycastTarget = false;
-        if (row < 1)
-        {
-            var b = go.AddComponent<Button>();
-            b.targetGraphic = img;
-            b.onClick.AddListener(DelegateSupport.ConvertDelegate<UnityAction>(new Action(() => { if (!_building) onClick(); })));
-        }
+        var b = go.AddComponent<Button>();
+        b.targetGraphic = img;
+        b.onClick.AddListener(DelegateSupport.ConvertDelegate<UnityAction>(onClick));
         return tmp;
     }
 
-    void Rebuild()
+    static Texture2D? _gearTex;
+    static Texture2D GearTexture()
     {
-        if (_building) return;
-        Plugin.L.LogInfo($"[CorrenteRapida] Gerando joias: cor da Luz {Plugin.S.LuzColor.Value}.");
-        StartBuild(true);
+        if (_gearTex != null) return _gearTex;
+        const int n = 64;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        var c = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                float r = MathF.Sqrt(u * u + v * v), a = MathF.Atan2(v, u);
+                float teeth = MathF.Abs(MathF.Cos(a * 4f)) > 0.6f ? 0.92f : 0.72f;
+                float edge = Math.Clamp((teeth - r) * n * 0.5f, 0f, 1f) * Math.Clamp((r - 0.32f) * n * 0.5f, 0f, 1f);
+                c[y * n + x] = new Color32(235, 215, 180, (byte)(255 * edge));
+            }
+        t.SetPixels32(c); t.Apply(); t.hideFlags = HideFlags.HideAndDontSave;
+        return _gearTex = t;
     }
 
     /// <summary>Troca as joias pelas recém-geradas (no fio principal).</summary>
@@ -1612,40 +1314,35 @@ internal sealed class BarLogic
         _laidOutWithStyles = false;
     }
 
-    static Texture2D? _gearTex;
-    static Texture2D GearTexture()
-    {
-        if (_gearTex != null) return _gearTex;
-        const int n = 64;
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
-        var c = new Color32[n * n];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
-                float r = MathF.Sqrt(u * u + v * v), a = MathF.Atan2(v, u);
-                float teeth = MathF.Abs(MathF.Cos(a * 4f)) > 0.6f ? 0.92f : 0.72f;
-                float on = r < teeth && r > 0.32f ? 1f : 0f;
-                float edge = Math.Clamp((teeth - r) * n * 0.5f, 0f, 1f) * Math.Clamp((r - 0.32f) * n * 0.5f, 0f, 1f);
-                c[y * n + x] = new Color32(235, 215, 180, (byte)(255 * edge * on + 255 * edge * (1 - on) * 0));
-            }
-        t.SetPixels32(c); t.Apply(); t.hideFlags = HideFlags.HideAndDontSave;
-        return _gearTex = t;
-    }
+    // Cache do botão da roda e da câmera dele: procurar componentes e alocar o vetor de cantos todo quadro
+    // pesa no IL2CPP (cada chamada cria objetos para o coletor de lixo).
+    GameObject? _posFor; RectTransform? _openerRt; Camera? _openerCam; float _camAt;
+    static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>? _corners;
 
     void PositionBar()
     {
-        var rt = _opener!.GetComponent<RectTransform>();
-        if (rt == null || _canvas == null) return;
-        var srcCanvas = _opener.GetComponentInParent<Canvas>();
-        Camera? cam = null;
-        if (srcCanvas != null)
+        if (_opener == null || _canvas == null) return;
+        float now = Time.unscaledTime;
+        if (_posFor != _opener || !Alive(_openerRt))
         {
-            var rc = srcCanvas.rootCanvas;
-            if (rc.renderMode != RenderMode.ScreenSpaceOverlay) cam = rc.worldCamera;
+            _posFor = _opener; _openerRt = _opener.GetComponent<RectTransform>(); _camAt = 0f;
         }
+        var rt = _openerRt;
+        if (rt == null) return;
+        if (now >= _camAt)
+        {
+            _camAt = now + 2f;
+            _openerCam = null;
+            var srcCanvas = _opener.GetComponentInParent<Canvas>();
+            if (srcCanvas != null)
+            {
+                var rc = srcCanvas.rootCanvas;
+                if (rc.renderMode != RenderMode.ScreenSpaceOverlay) _openerCam = rc.worldCamera;
+            }
+        }
+        var cam = _openerCam;
 
-        var corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+        var corners = _corners ??= new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
         rt.GetWorldCorners(corners);
         Vector2 top = RectTransformUtility.WorldToScreenPoint(cam, corners[2]);
         Vector2 bottom = RectTransformUtility.WorldToScreenPoint(cam, corners[3]);
@@ -1653,7 +1350,16 @@ internal sealed class BarLogic
 
         float sf = _canvas.scaleFactor <= 0f ? 1f : _canvas.scaleFactor;
         var local = new Vector2((screen.x - Screen.width * 0.5f) / sf, (screen.y - Screen.height * 0.5f) / sf);
-        _bar!.anchoredPosition = local + new Vector2(Plugin.S.OffsetX.Value, Plugin.S.OffsetY.Value);
+        // Na grade, a barra cresce para cima: a linha de baixo fica onde a fila ficava, sem cobrir o HUD do jogo.
+        float up = (Grid.rows - 1) * (Plugin.S.ButtonSize.Value + Gap) * 0.5f;
+        SetPos(_bar!, local + new Vector2(Plugin.S.OffsetX.Value, Plugin.S.OffsetY.Value + up));
+    }
+
+    /// <summary>Só mexe na posição quando ela muda de verdade (mexer, mesmo com o mesmo valor, faz o Canvas refazer a barra).</summary>
+    static void SetPos(RectTransform rt, Vector2 p)
+    {
+        var cur = rt.anchoredPosition;
+        if (MathF.Abs(cur.x - p.x) > 0.05f || MathF.Abs(cur.y - p.y) > 0.05f) rt.anchoredPosition = p;
     }
 
     void SetBarVisible(bool v)
@@ -1741,7 +1447,6 @@ internal sealed class BarLogic
             var sb = new StringBuilder();
             sb.AppendLine($"Botão de abrir: {Plugin.S.OpenerPath.Value}");
             sb.AppendLine($"Raiz da janela: {PathOf(_root!)}");
-            sb.AppendLine($"Botão de fechar: {(_closeBtn != null ? PathOf(_closeBtn.transform) : "(não achado)")}");
             for (int i = 0; i < N; i++)
             {
                 var c = _cards[i];

@@ -10,7 +10,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "sangria.correnterapida";
     public const string Name = "CorrenteRapida";
-    public const string Version = "2.6.1";
+    public const string Version = "2.8.0";
 
     internal static ManualLogSource L = null!;
     internal static Settings S = null!;
@@ -19,7 +19,10 @@ public class Plugin : BasePlugin
     {
         L = Log;
         S = new Settings(Config);
+        // Texturas pesadas (eclipse, planeta, cristal) geradas uma vez e guardadas aqui.
+        Cosmos.CacheDir = System.IO.Path.Combine(Paths.CachePath, "CorrenteRapida");
         AddComponent<QuickBar>();
+        ChatCommand.Init();
         Updater.Start();
         L.LogInfo($"{Name} {Version} carregado.");
     }
@@ -45,23 +48,30 @@ internal sealed class Settings
     public readonly ConfigEntry<float> ButtonSize;
     public readonly ConfigEntry<float> Spacing;
     public readonly ConfigEntry<bool> AutoSpacing;
-    public readonly ConfigEntry<string> LuzColor;
     public readonly ConfigEntry<bool> KillFx;
-    public readonly ConfigEntry<string> LuzKill;
     public readonly ConfigEntry<float> ActiveFps, IdleFps;
     public readonly ConfigEntry<bool> UseCardArt;
-    public readonly ConfigEntry<bool> HidePanelDuringSwitch;
     public readonly ConfigEntry<bool> DumpPanel;
-    public readonly ConfigEntry<bool> DirectSwitch;
+    public readonly ConfigEntry<int> LastChain;
     public readonly ConfigEntry<float> MinInterval;
     public readonly ConfigEntry<bool> RightClick;
     public readonly ConfigEntry<bool> ShowProgress;
     public readonly ConfigEntry<int> ForceLevel;
     public readonly ConfigEntry<string> LevelHours;
     public readonly ConfigEntry<float> AfkMinutes;
-    public readonly ConfigEntry<bool> Preload;
     public readonly ConfigEntry<string> UpdateMode;
-    public readonly ConfigEntry<string> PanelLayerPath;
+    public readonly ConfigEntry<string> BloodKill, CorrKill, Layout;
+    public static readonly string[] Layouts = { "Linha", "Grade" };
+    public static readonly string[] BloodKills = { "EclipseTotal", "ChuvaGotas", "ChuvaFluxo" };
+    public static readonly string[] BloodKillNames = { "Eclipse total", "Chuva (gotas)", "Chuva (fluxo)" };
+    public static readonly string[] CorrKills = { "Micelio", "Impacto" };
+    public static readonly string[] CorrKillNames = { "Micélio", "Impacto" };
+    /// <summary>Passa a escolha do config para as joias (vale no próximo abate).</summary>
+    public void ApplyKills()
+    {
+        GemStyle.BloodKill = System.Math.Max(0, System.Array.IndexOf(BloodKills, BloodKill.Value));
+        GemStyle.CorrKill = System.Math.Max(0, System.Array.IndexOf(CorrKills, CorrKill.Value));
+    }
 
     public Settings(ConfigFile f)
     {
@@ -71,18 +81,14 @@ internal sealed class Settings
             "Caminho do botão que abre 'Trocar de Corrente'. É aprendido sozinho: abra a janela uma vez pelo botão normal. Apague para reaprender.");
         OffsetX = f.Bind("Posicao", "DeslocamentoX", 8f, "Distância horizontal da barra em relação ao botão original.");
         OffsetY = f.Bind("Posicao", "DeslocamentoY", 42f, "Distância vertical da barra em relação ao botão original.");
-        ButtonSize = f.Bind("Posicao", "TamanhoBotao", 44f, "Tamanho de cada botão.");
+        ButtonSize = f.Bind("Posicao", "TamanhoBotao", 44f, "Tamanho de cada botão (a barra inteira acompanha). Também pela engrenagem ao lado da barra.");
         Spacing = f.Bind("Posicao", "Espacamento", 14f, "Espaço mínimo entre os botões.");
         ActiveFps = f.Bind("Desempenho", "QuadrosJoiaAtiva", 40f, "Quadros por segundo da animação da joia ativa (0 = sem limite).");
         IdleFps = f.Bind("Desempenho", "QuadrosJoiasEncaixadas", 15f, "Quadros por segundo das joias encaixadas (0 = sem limite).");
-        LuzColor = f.Bind("Visual", "CorLuz", "Diamante", new ConfigDescription("Cor do sol da Corrente Luminosa.", new AcceptableValueList<string>("Diamante", "TopazioDourado", "Citrino", "Champanhe", "SafiraClara")));
-        LuzKill = f.Bind("Visual", "AbateLuz", "Runas", new ConfigDescription("Animação de abate da Corrente Luminosa (Runas = runas sagradas e vampíricas + chama sagrada).", new AcceptableValueList<string>("Fios", "Feixe", "Cometas", "Penas", "Runas", "Aureola", "Morcegos", "Constelacao")));
         KillFx = f.Bind("Visual", "AnimacaoAbate", true, "Quando você abate um inimigo que acertou, o sangue/energia dele voa até a joia ativa e é absorvido.");
         AutoSpacing = f.Bind("Posicao", "EspacoAutomatico", true, "Aumenta o espaço entre os botões o suficiente para a aura de uma joia não ficar em cima da vizinha.");
         UseCardArt = f.Bind("Visual", "UsarArteDasCartas", true, "Usa um recorte da arte de cada Corrente como ícone (depois que a janela for aberta uma vez).");
-        HidePanelDuringSwitch = f.Bind("Visual", "EsconderJanelaNaTroca", true, "Deixa a janela invisível enquanto o mod troca a Corrente.");
-        DirectSwitch = f.Bind("Geral", "TrocaDireta", true,
-            "Troca sem abrir a janela, apertando o USAR da janela escondida. Se a troca não acontecer de verdade, mude para false.");
+        LastChain = f.Bind("Geral", "UltimaCorrente", -1, "Última Corrente ativa (salva sozinha; -1 = nenhuma).");
         MinInterval = f.Bind("Geral", "IntervaloMinimo", 1.2f,
             "Segundos mínimos entre duas trocas, para o servidor terminar uma antes da outra.");
         RightClick = f.Bind("Geral", "BotaoDireito", true, "Permite trocar a Corrente clicando com o botão direito também.");
@@ -119,17 +125,24 @@ internal sealed class Settings
             cfgVersion.Value = 4;
             f.Save();
         }
-        // 2.6.0: só existe o estilo 3D; o abate padrão da Luz passa a ser as Runas com chama sagrada.
+        // 2.6.0: só existe o estilo 3D.
         if (cfgVersion.Value < 5)
         {
-            if (LuzKill.Value == "Fios") LuzKill.Value = "Runas";
             cfgVersion.Value = 5;
             f.Save();
         }
-        Preload = f.Bind("Geral", "PreCarregarJanela", true,
-            "Ao entrar no servidor, abre e fecha a janela de Correntes de forma invisível para aprender os botões (evita a janela aparecer na primeira troca).");
-        PanelLayerPath = f.Bind("Geral", "CaminhoCamadaJanela", "",
-            "Camada da interface onde a janela aparece. É aprendida sozinha; apague para reaprender.");
+        Layout = f.Bind("Posicao", "Disposicao", "Linha",
+            new ConfigDescription("Linha: as seis joias numa fila. Grade: três em cima e três embaixo. Também pela engrenagem ao lado da barra.",
+                new AcceptableValueList<string>(Layouts)));
+        BloodKill = f.Bind("Visual", "AbateSangue", "EclipseTotal",
+            new ConfigDescription("Animação de abate da Corrente Sanguínea (também pela engrenagem ao lado da barra).",
+                new AcceptableValueList<string>(BloodKills)));
+        CorrKill = f.Bind("Visual", "AbateCorrompida", "Micelio",
+            new ConfigDescription("Animação de abate da Corrente Corrompida (também pela engrenagem ao lado da barra).",
+                new AcceptableValueList<string>(CorrKills)));
+        ApplyKills();
+        BloodKill.SettingChanged += (_, _) => ApplyKills();
+        CorrKill.SettingChanged += (_, _) => ApplyKills();
         DumpPanel = f.Bind("Debug", "SalvarEstruturaDaJanela", true, "Salva a estrutura da janela em BepInEx/config/CorrenteRapida_dump.txt (útil para diagnosticar).");
     }
 }
