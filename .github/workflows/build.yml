@@ -21,7 +21,7 @@ jobs:
       - name: Compilar
         run: dotnet build CorrenteRapida.csproj -c Release
       - name: Gerar SHA-256 (o atualizador do mod confere antes de instalar)
-        run: sha256sum bin/Release/CorrenteRapida.dll | cut -d' ' -f1 > CorrenteRapida.dll.sha256
+        run: cd bin/Release && sha256sum CorrenteRapida.dll > ../../CorrenteRapida.dll.sha256
       - name: Montar pacote
         run: |
           mkdir pacote
