@@ -10,7 +10,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "sangria.correnterapida";
     public const string Name = "CorrenteRapida";
-    public const string Version = "2.8.1";
+    public const string Version = "2.8.2";
 
     internal static ManualLogSource L = null!;
     internal static Settings S = null!;
@@ -23,7 +23,6 @@ public class Plugin : BasePlugin
         Cosmos.CacheDir = System.IO.Path.Combine(Paths.CachePath, "CorrenteRapida");
         AddComponent<QuickBar>();
         ChatCommand.Init();
-        Updater.Start();
         L.LogInfo($"{Name} {Version} carregado.");
     }
 }
@@ -59,7 +58,6 @@ internal sealed class Settings
     public readonly ConfigEntry<int> ForceLevel;
     public readonly ConfigEntry<string> LevelHours;
     public readonly ConfigEntry<float> AfkMinutes;
-    public readonly ConfigEntry<string> UpdateMode;
     public readonly ConfigEntry<string> BloodKill, CorrKill, Layout;
     public static readonly string[] Layouts = { "Linha", "Grade" };
     public static readonly string[] BloodKills = { "EclipseTotal", "ChuvaGotas", "ChuvaFluxo" };
@@ -114,14 +112,9 @@ internal sealed class Settings
             f.Save();
         }
         AfkMinutes = f.Bind("Evolucao", "MinutosAfk", 5f, "Depois de tantos minutos sem mexer o mouse nem apertar teclas, o tempo para de contar.");
-        UpdateMode = f.Bind("Atualizacao", "Modo", "Automatico",
-            new ConfigDescription("Automatico: baixa a versão nova do GitHub (conferindo o SHA-256) e aplica na próxima vez que o jogo abrir. " +
-                "Avisar: avisa que há versão nova (clique no aviso para instalar). Desligado: não consulta nada.",
-                new AcceptableValueList<string>("Automatico", "Avisar", "Desligado")));
-        // 2.5.2: a atualização automática passa a ser o padrão (quem estava no padrão antigo "Avisar" muda junto).
+        // 2.5.2 ligava a atualização automática; desde a 2.8.2 ela não existe mais.
         if (cfgVersion.Value < 4)
         {
-            if (UpdateMode.Value == "Avisar") UpdateMode.Value = "Automatico";
             cfgVersion.Value = 4;
             f.Save();
         }
