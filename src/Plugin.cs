@@ -10,7 +10,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "sangria.correnterapida";
     public const string Name = "CorrenteRapida";
-    public const string Version = "2.8.2";
+    public const string Version = "2.9.0";
 
     internal static ManualLogSource L = null!;
     internal static Settings S = null!;
@@ -47,6 +47,7 @@ internal sealed class Settings
     public readonly ConfigEntry<float> ButtonSize;
     public readonly ConfigEntry<float> Spacing;
     public readonly ConfigEntry<bool> AutoSpacing;
+    public readonly ConfigEntry<bool> Minimal;
     public readonly ConfigEntry<bool> KillFx;
     public readonly ConfigEntry<float> ActiveFps, IdleFps;
     public readonly ConfigEntry<bool> UseCardArt;
@@ -83,6 +84,7 @@ internal sealed class Settings
         Spacing = f.Bind("Posicao", "Espacamento", 14f, "Espaço mínimo entre os botões.");
         ActiveFps = f.Bind("Desempenho", "QuadrosJoiaAtiva", 40f, "Quadros por segundo da animação da joia ativa (0 = sem limite).");
         IdleFps = f.Bind("Desempenho", "QuadrosJoiasEncaixadas", 15f, "Quadros por segundo das joias encaixadas (0 = sem limite).");
+        Minimal = f.Bind("Geral", "Minimalista", true, "Barra simples: só os ícones das Correntes, clique para trocar. Desligue para as joias animadas, evolução, animação de abate e engrenagem (vale ao reabrir o jogo).");
         KillFx = f.Bind("Visual", "AnimacaoAbate", true, "Quando você abate um inimigo que acertou, o sangue/energia dele voa até a joia ativa e é absorvido.");
         AutoSpacing = f.Bind("Posicao", "EspacoAutomatico", true, "Aumenta o espaço entre os botões o suficiente para a aura de uma joia não ficar em cima da vizinha.");
         UseCardArt = f.Bind("Visual", "UsarArteDasCartas", true, "Usa um recorte da arte de cada Corrente como ícone (depois que a janela for aberta uma vez).");

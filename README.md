@@ -6,6 +6,11 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 <p align="center"><img src="docs/lendaria.gif" alt="As seis Correntes no nível Lendário"></p>
 
+## Novidades da 2.9.0
+
+- **Versão minimalista (padrão)**: só os ícones das Correntes (círculo da cor + sigla, borda dourada na ativa); um clique troca. Sem joias animadas, evolução, animação de abate nem engrenagem.
+- As joias continuam disponíveis: em `[Geral] Minimalista = false` (vale ao reabrir o jogo).
+
 ## Novidades da 2.8.2
 
 - Atualização automática removida (regra do Sangria Falls): o mod não acessa mais a internet. Atualize baixando a DLL da página de Releases.
@@ -92,6 +97,7 @@ Arquivo `BepInEx/config/sangria.correnterapida.cfg` (criado na primeira execuç�
 
 | Opção | Padrão | O que faz |
 |---|---|---|
+| `Minimalista` (Geral) | `true` | barra simples; `false` liga as joias animadas |
 | `IntervaloMinimo` | `1.2` | segundos mínimos entre duas trocas |
 | `BotaoDireito` | `true` | permite trocar com o botão direito |
 | `DeslocamentoX` / `DeslocamentoY` | `8` / `42` | posição da barra em relação ao botão original |
