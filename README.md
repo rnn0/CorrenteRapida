@@ -6,6 +6,15 @@ Mod de cliente (BepInEx) para o servidor **Sangria Falls** de V Rising. Adiciona
 
 <p align="center"><img src="docs/lendaria.gif" alt="As seis Correntes no nível Lendário"></p>
 
+## Novidades da 2.9.0
+
+- **Versão minimalista (padrão)**: só os ícones das Correntes (círculo da cor + sigla, borda dourada na ativa); um clique troca. Sem joias animadas, evolução, animação de abate nem engrenagem.
+- As joias continuam disponíveis: em `[Geral] Minimalista = false` (vale ao reabrir o jogo).
+
+## Novidades da 2.8.2
+
+- Atualização automática removida (regra do Sangria Falls): o mod não acessa mais a internet. Atualize baixando a DLL da página de Releases.
+
 ## Novidades da 2.8.1
 
 - **Desempenho**: a detecção de abates lê os inimigos próximos de uma vez só, e o anel de progresso das joias só é redesenhado quando muda.
@@ -82,23 +91,13 @@ Um anel fino em volta de cada bola mostra o progresso até o próximo nível. O 
 2. Baixe o `CorrenteRapida.dll` na página de [Releases](../../releases) e coloque em `BepInEx/plugins`.
 3. Entre no servidor e abra a janela "Trocar de Corrente" uma vez pelo botão normal: o mod aprende onde ele fica e a barra aparece.
 
-## Atualização automática
-
-O mod consulta a última Release deste repositório ao abrir o jogo. Em `[Atualizacao] Modo`:
-
-- **Automatico** (padrão a partir da 2.5.2): baixa a DLL nova, confere o SHA-256 publicado na Release e a instala; ela passa a valer na próxima vez que o jogo abrir.
-- **Avisar**: mostra um aviso embaixo da barra quando há versão nova; clicando no aviso, ela é baixada e instalada.
-- **Desligado**: não consulta nada.
-
-O mod só baixa deste repositório, e tudo o que faz fica registrado no `LogOutput.log`.
-
 ## Configuração
 
 Arquivo `BepInEx/config/sangria.correnterapida.cfg` (criado na primeira execução). Destaques:
 
 | Opção | Padrão | O que faz |
 |---|---|---|
-| `Modo` (Atualizacao) | `Automatico` | `Automatico`, `Avisar` ou `Desligado` |
+| `Minimalista` (Geral) | `true` | barra simples; `false` liga as joias animadas |
 | `IntervaloMinimo` | `1.2` | segundos mínimos entre duas trocas |
 | `BotaoDireito` | `true` | permite trocar com o botão direito |
 | `DeslocamentoX` / `DeslocamentoY` | `8` / `42` | posição da barra em relação ao botão original |

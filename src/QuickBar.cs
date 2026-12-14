@@ -115,7 +115,8 @@ internal sealed class BarLogic
     static volatile AtlasData[]? _atlases, _pendingAtlases;
     static volatile GemStyle[]? _pending;     // estilos novos gerados depois de trocar a aparência no jogo
     static volatile bool _building;
-    static BarLogic() => StartBuild(false);
+    static readonly bool Minimal = Plugin.S.Minimal.Value;   // lido uma vez: trocar vale ao reabrir o jogo
+    static BarLogic() { if (!Minimal) StartBuild(false); }
 
     /// <summary>Gera as artes em segundo plano com o estilo/cor atuais do config.</summary>
     static void StartBuild(bool replace)
@@ -222,6 +223,7 @@ internal sealed class BarLogic
         }
         if (!AnyActive() && Plugin.S.LastChain.Value >= 0) ApplyActive(Plugin.S.LastChain.Value);
         UpdateBar(now);
+        if (Minimal) return;
         if (Plugin.S.KillFx.Value && _bar != null && _bar.gameObject.activeInHierarchy && (_fx.Count > 0 || AnyActive())) UpdateKills(now);
         TrackUsage(now);
     }
@@ -889,47 +891,6 @@ internal sealed class BarLogic
         return idx;
     }
 
-    TextMeshProUGUI? _notice;
-    float _noticeUntil = -1f;
-    string? _noticeShown;
-
-    /// <summary>Aviso de atualização (vindo do Updater) embaixo da barra por alguns segundos.</summary>
-    void ShowUpdateNotice(float now)
-    {
-        var msg = Updater.Notice;
-        if (msg != null && msg != _noticeShown && _font != null && _bar != null)
-        {
-            _noticeShown = msg;
-            _noticeUntil = now + (Updater.CanInstall ? 120f : 25f);   // o convite para instalar fica mais tempo
-            if (_notice == null)
-            {
-                var go = NewRect("Aviso", _bar.transform);
-                var rt = go.GetComponent<RectTransform>();
-                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
-                rt.pivot = new Vector2(0f, 1f);
-                rt.sizeDelta = new Vector2(420f, 22f);
-                _notice = go.AddComponent<TextMeshProUGUI>();
-                _notice.fontSize = 13;
-                _notice.enableWordWrapping = false;
-                _notice.raycastTarget = true;
-                var nb = go.AddComponent<Button>();
-                nb.transition = Selectable.Transition.None;
-                nb.onClick.AddListener(DelegateSupport.ConvertDelegate<UnityAction>(new Action(() =>
-                {
-                    if (Updater.CanInstall) Updater.InstallPending();
-                })));
-                _notice.color = new Color(1f, 0.85f, 0.45f, 1f);
-                _notice.outlineWidth = 0.2f;
-            }
-            _notice.font = _font; _notice.fontSharedMaterial = _font.material;
-            _notice.text = msg;
-        }
-        if (_notice == null) return;
-        bool show = now < _noticeUntil;
-        if (_notice.enabled != show) _notice.enabled = show;
-        if (show) _notice.rectTransform.anchoredPosition = new Vector2(0f, -Plugin.S.ButtonSize.Value / 2f - 26f);
-    }
-
     void UpdateLegend(int idx)
     {
         if (_legend == null && _bar != null)
@@ -1032,10 +993,9 @@ internal sealed class BarLogic
         }
 
         PositionBar();
-        ShowUpdateNotice(now);
-        UpdateMenu();
+        if (!Minimal) UpdateMenu();
         if (_pending != null) SwapStyles();
-        int previewIdx = HoverPreview();
+        int previewIdx = Minimal ? -1 : HoverPreview();
         bool builtThisFrame = false;      // monta no máximo uma joia por quadro (evita engasgo)
 
         for (int i = 0; i < N; i++)
@@ -1061,6 +1021,8 @@ internal sealed class BarLogic
                 continue;
             }
 
+            if (Minimal) { PaintSimple(s, i, st); continue; }
+
             if (!s.HasArt && card?.ArtTex != null && Plugin.S.UseCardArt.Value)
             {
                 s.Art.texture = card.ArtTex;
@@ -1082,6 +1044,44 @@ internal sealed class BarLogic
             s.Art.color = new Color(dim, dim, dim, 1f);
             s.Label.color = st == Status.Locked ? new Color(0.5f, 0.5f, 0.5f, 1f) : Color.white;
         }
+    }
+
+    // ───────── versão minimalista: círculo da cor da Corrente + sigla ─────────
+    static Sprite? _disc;
+    static Sprite Disc()
+    {
+        if (_disc != null) return _disc;
+        const int n = 64;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+        var c = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+                float a = Math.Clamp((1f - MathF.Sqrt(u * u + v * v)) * n * 0.5f, 0f, 1f);
+                c[y * n + x] = new Color32(255, 255, 255, (byte)(255 * a));
+            }
+        t.SetPixels32(c); t.Apply(true, true);
+        _disc = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+        _disc.hideFlags = HideFlags.HideAndDontSave;
+        return _disc;
+    }
+
+    void PaintSimple(SlotUI s, int i, Status st)
+    {
+        if (s.Frame.sprite == null)
+        {
+            s.Frame.sprite = Disc(); s.Fill.sprite = Disc();
+            var f = s.Fill.rectTransform; f.offsetMin = new Vector2(3f, 3f); f.offsetMax = new Vector2(-3f, -3f);
+        }
+        var frame = st switch { Status.Active => Hex("#F2C14E"), Status.Locked => Hex("#222222"), _ => Hex("#1A1414") };
+        float dim = st == Status.Locked ? 0.3f : st == Status.Active ? 1f : 0.75f;
+        var b = Hex(Settings.Colors[i]);
+        var fill = new Color(b.r * dim, b.g * dim, b.b * dim, 1f);
+        if (s.Frame.color != frame) s.Frame.color = frame;
+        if (s.Fill.color != fill) s.Fill.color = fill;
+        var lc = st == Status.Locked ? new Color(0.5f, 0.5f, 0.5f, 1f) : Color.white;
+        if (s.Label.color != lc) s.Label.color = lc;
     }
 
     bool AnyActive()
